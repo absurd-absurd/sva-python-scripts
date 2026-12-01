@@ -1,7 +1,9 @@
 """MARROW Chapter 2: build the bottom of Black Hollow Lake in Maya and export it for Unreal.
 
-Run with mayapy (or in Maya's Script Editor, Python tab):
+Run in Maya's Script Editor, Python tab:
     exec(open(r"C:/Users/fayth/sva-python-scripts/RESEARCH_PROJECT_2/maya/make_lakebed.py").read())
+or without opening Maya (Windows or Mac):
+    mayapy RESEARCH_PROJECT_2/maya/make_lakebed.py
 
 What it makes (positions are Unreal cm, Z up, like Chapter 1):
   - the lakebed: one sheet bent into a winding gully that starts in the shallows under the dock
@@ -25,10 +27,19 @@ import random
 
 import maya.cmds as cmds
 import maya.mel as mel
+if not hasattr(cmds, "about"):   # run by mayapy: start Maya without its window first
+    import maya.standalone
+    maya.standalone.initialize()
 
-RP1 = r"C:/Users/fayth/sva-python-scripts/RESEARCH_PROJECT_1"
-RP2 = r"C:/Users/fayth/sva-python-scripts/RESEARCH_PROJECT_2"
-SCATTER_TOOL = r"C:/Users/fayth/sva-python-scripts/MIDTERM/scatter_tool.py"
+# the repo folder: from this file's place when Maya knows it (mayapy, or a file run with __file__);
+# pasted into the Script Editor there is no __file__, so Fayth's own PC folder (as before)
+try:
+    REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+except NameError:
+    REPO = os.environ.get("SVA_REPO", r"C:/Users/fayth/sva-python-scripts")
+RP1 = os.path.join(REPO, "RESEARCH_PROJECT_1")
+RP2 = os.path.join(REPO, "RESEARCH_PROJECT_2")
+SCATTER_TOOL = os.path.join(REPO, "MIDTERM", "scatter_tool.py")
 
 ROOT = RP1
 _src = open(os.path.join(RP1, "maya", "make_motel.py"), encoding="utf-8").read()
@@ -645,6 +656,8 @@ def export_scatter(sources):
         cmds.xform(dup, translation=(0, 0, 0), worldSpace=True)
         path = os.path.join(OUT, asset + ".fbx").replace("\\", "/")
         cmds.select(dup)
+        if not cmds.pluginInfo("fbxmaya", q=True, loaded=True):   # mayapy does not load it by itself
+            cmds.loadPlugin("fbxmaya")
         mel.eval("FBXResetExport")
         mel.eval("FBXExportSmoothingGroups -v true")
         mel.eval('FBXExport -f "{}" -s'.format(path))

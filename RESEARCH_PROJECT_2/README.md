@@ -71,5 +71,16 @@ What's done and what's left: [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md).
 3. HUD logic: `python tools/make_ch2_hud.py > hud_ch2.txt`, open `BP_Ch2HUD`'s Event Graph,
    select all, delete, paste, compile.
 
+### On a Mac
+The Maya and Python steps also run on a Mac (Unreal steps stay on the Windows PC with the project).
+The scripts find the repo from where they are, so no paths to change.
+- Lakebed: `/Applications/Autodesk/maya2027/Maya.app/Contents/bin/mayapy RESEARCH_PROJECT_2/maya/make_lakebed.py`
+  from the repo folder (about 20 seconds; tested 2026-12-01, the exports match the Windows ones).
+- Python tools need Pillow and numpy: `pip install pillow numpy`.
+- Fonts: Arial, Georgia, Courier New and Times New Roman come with macOS (`RESEARCH_PROJECT_1/tools/winfonts.py`
+  finds them). Century Gothic does not: for `make_ch2_hud.py`, open Font Book, search "Century Gothic" and
+  click Download.
+- `make_ch2_card.py` needs Chapter 1's `export/` pictures, which are not in git: copy them over or run it on the PC.
+
 ## Recording
 (to come)

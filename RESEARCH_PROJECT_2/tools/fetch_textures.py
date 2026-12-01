@@ -6,7 +6,7 @@
 import json
 import os
 
-RP1_TOOL = r"C:/Users/fayth/sva-python-scripts/RESEARCH_PROJECT_1/tools/fetch_textures.py"
+RP1_TOOL = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "RESEARCH_PROJECT_1", "tools", "fetch_textures.py")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SURFACES = {

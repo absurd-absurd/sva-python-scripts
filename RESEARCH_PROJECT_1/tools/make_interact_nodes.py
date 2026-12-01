@@ -108,7 +108,7 @@ def _menu_width(text, scale):
     """Screen width of text in the menu font, as a fraction of the screen height (the HUD draws the size-40
     font at TEXT_SCALE * height * scale; Unreal's 40 pt is 40 * 96/72 px)."""
     from PIL import ImageFont
-    return ImageFont.truetype("C:/Windows/Fonts/GOTHIC.TTF", int(40 * 96 / 72)).getlength(text) * TEXT_SCALE * scale
+    return ImageFont.truetype(font_path("GOTHIC.TTF"), int(40 * 96 / 72)).getlength(text) * TEXT_SCALE * scale
 
 
 MENU = [("E", "S T A R T"), ("C", "C O N T R O L S"), ("Q", "Q U I T")]
@@ -127,6 +127,9 @@ MAP_FULL_TEX = "/Game/Horror/UI/T_MapFull.T_MapFull"
 MAP_BIG = 0.96                 # the M screen: torn-paper map this tall (fraction of screen height), centred
 MAP_FULL = 0.76                # ... and this tall, near the top, while her first-time line shows under it
 import re as _re
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from winfonts import font_path   # Windows fonts, or the same fonts on a Mac
 _FL = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "unreal", "flashlight.py"), encoding="utf-8").read()
 FLASH_INTENSITY = float(_re.search(r"^INTENSITY = ([0-9.]+)", _FL, _re.M).group(1))   # same as flashlight.py
 MPC_PATH = "/Game/Horror/Materials/MPC_Horror.MPC_Horror"

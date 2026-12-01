@@ -24,7 +24,13 @@ import os
 import maya.cmds as cmds
 import maya.mel as mel
 
-ROOT = r"C:/Users/fayth/sva-python-scripts/RESEARCH_PROJECT_1"
+# the repo folder: from this file's place when Maya knows it (mayapy, or a file run with __file__);
+# pasted into the Script Editor there is no __file__, so Fayth's own PC folder (as before)
+try:
+    REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+except NameError:
+    REPO = os.environ.get("SVA_REPO", r"C:/Users/fayth/sva-python-scripts")
+ROOT = os.path.join(REPO, "RESEARCH_PROJECT_1")
 SCENE = os.path.join(ROOT, "maya", "motel_scene.ma")
 OUT = os.path.join(ROOT, "export")
 
