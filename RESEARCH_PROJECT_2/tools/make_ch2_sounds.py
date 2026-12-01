@@ -11,7 +11,7 @@ import os
 
 import numpy as np
 
-RP1_TOOL = r"C:/Users/fayth/sva-python-scripts/RESEARCH_PROJECT_1/tools/make_sounds.py"
+RP1_TOOL = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "RESEARCH_PROJECT_1", "tools", "make_sounds.py")
 ns = {"__name__": "ch1_sounds", "__file__": RP1_TOOL}
 exec(open(RP1_TOOL, encoding="utf-8").read(), ns)
 ns["OUT"] = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "export", "sounds")

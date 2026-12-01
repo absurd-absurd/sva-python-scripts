@@ -7,10 +7,12 @@ a 37-cent flag stamp. The motel's printed side is just its name (user, 2026-11-1
 Made from the font-comparison sample (process/archive/2026-11-16_postcard_back_fonts.png)."""
 import math, os, random
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from winfonts import font_path   # Windows fonts, or the same fonts on a Mac
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FD = os.path.join(ROOT, "fonts") + os.sep
-WF = "C:/Windows/Fonts/"
 FONTS = [("Zeyada", "Zeyada.ttf", 80), ("Reenie Beanie", "ReenieBeanie.ttf", 88),
          ("Nothing You Could Do", "NothingYouCouldDo.ttf", 62), ("Rock Salt", "RockSalt-Regular.ttf", 50),
          ("Just Me Again Down Here", "JustMeAgainDownHere.ttf", 86)]
@@ -31,9 +33,9 @@ def card(font_file, size, seed):
             r, g, b = px[x, y]
             px[x, y] = (int(r + n - age), int(g + n - age * 1.1), int(b + n - age * 1.5))
     d = ImageDraw.Draw(im)
-    serif = ImageFont.truetype(WF + "georgia.ttf", 15)
-    small = ImageFont.truetype(WF + "arial.ttf", 11)
-    bold = ImageFont.truetype(WF + "arialbd.ttf", 22)
+    serif = ImageFont.truetype(font_path("georgia.ttf"), 15)
+    small = ImageFont.truetype(font_path("arial.ttf"), 11)
+    bold = ImageFont.truetype(font_path("arialbd.ttf"), 22)
     # printed parts (the motel's own card)
     d.text((30, 26), "MARROW FALLS MOTEL", font=serif, fill=PRINT)
     d.text((W // 2 - 50, 22), "POST CARD", font=bold, fill=PRINT)
@@ -52,14 +54,14 @@ def card(font_file, size, seed):
     for k in range(4):
         d.rectangle((sx + 9, sy + 15 + k * 18, sx + 86, sy + 23 + k * 18), fill=(232, 226, 214))
     d.rectangle((sx + 9, sy + 9, sx + 44, sy + 45), fill=(40, 50, 100))
-    d.text((sx + 10, sy + 92), "USA 37", font=ImageFont.truetype(WF + "arialbd.ttf", 13), fill=(40, 40, 40))
+    d.text((sx + 10, sy + 92), "USA 37", font=ImageFont.truetype(font_path("arialbd.ttf"), 13), fill=(40, 40, 40))
     # postmark over the stamp
     pm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     pd = ImageDraw.Draw(pm)
     cx, cy = sx - 80, sy + 60
     pd.ellipse((cx - 58, cy - 58, cx + 58, cy + 58), outline=(30, 30, 50, 150), width=3)
-    pmf = ImageFont.truetype(WF + "arialbd.ttf", 13)
-    small = ImageFont.truetype(WF + "arialbd.ttf", 10)                  # the town name fits inside the ring
+    pmf = ImageFont.truetype(font_path("arialbd.ttf"), 13)
+    small = ImageFont.truetype(font_path("arialbd.ttf"), 10)                  # the town name fits inside the ring
     for text, f, y in (("MARROW FALLS", small, cy - 30), ("OCT 09", pmf, cy - 8), ("2002", pmf, cy + 14)):
         pd.text((cx - pd.textlength(text, font=f) / 2, y), text, font=f, fill=(30, 30, 50, 150))
     for k in range(5):  # cancel waves

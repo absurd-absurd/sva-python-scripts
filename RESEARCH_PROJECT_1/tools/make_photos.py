@@ -11,6 +11,9 @@ from a disposable camera. pic_lanterns is the odd one out: red lights out on the
 import os
 import random
 from PIL import Image, ImageDraw, ImageFilter
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from winfonts import font_path   # Windows fonts, or the same fonts on a Mac
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "export")
@@ -146,12 +149,12 @@ def clipping(name, seed):
     w, h = 160, 200
     im = _paper(w, h, rng, tint=(196, 190, 170))
     d = ImageDraw.Draw(im)
-    bold = ImageFont.truetype(r"C:/Windows/Fonts/timesbd.ttf", 19)
-    small = ImageFont.truetype(r"C:/Windows/Fonts/times.ttf", 10)
+    bold = ImageFont.truetype(font_path("timesbd.ttf"), 19)
+    small = ImageFont.truetype(font_path("times.ttf"), 10)
     d.text((8, 6), "MARROW FALLS COURIER", font=small, fill=(40, 38, 36))
     d.line([(8, 19), (w - 8, 19)], fill=(40, 38, 36), width=1)
     d.text((8, 22), "GUEST MISSING", font=bold, fill=(20, 20, 20))
-    d.text((8, 44), "AT BLACK HOLLOW LAKE", font=ImageFont.truetype(r"C:/Windows/Fonts/timesbd.ttf", 10), fill=(20, 20, 20))
+    d.text((8, 44), "AT BLACK HOLLOW LAKE", font=ImageFont.truetype(font_path("timesbd.ttf"), 10), fill=(20, 20, 20))
     d.rectangle([8, 64, 70, 112], fill=(46, 48, 50))                      # the photo
     d.rectangle([12, 90, 66, 108], fill=(24, 26, 28))
     for col, (x0, x1, y0) in enumerate(((76, w - 8, 64), (8, 76, 118), (82, w - 8, 118))):
@@ -268,15 +271,15 @@ def missing_eileen(k=1):
     w, h = 150 * k, 200 * k
     im = _paper(w, h, rng, tint=(226, 222, 206))
     d = ImageDraw.Draw(im)
-    big = ImageFont.truetype(r"C:/Windows/Fonts/arialbd.ttf", 30 * k)
+    big = ImageFont.truetype(font_path("arialbd.ttf"), 30 * k)
     t = "MISSING"
     d.text(((w - d.textlength(t, font=big)) / 2, 6 * k), t, font=big, fill=(20, 18, 18))
     ph = _photo("sil_eileen.png", 84 * k, 104 * k)
     x0, y0 = (w - ph.width) // 2, 42 * k
     im.paste(ph, (x0, y0))
     d.rectangle([x0 - k, y0 - k, x0 + ph.width + k, y0 + ph.height + k], outline=(30, 28, 26), width=k)
-    bold = ImageFont.truetype(r"C:/Windows/Fonts/arialbd.ttf", 11 * k)
-    reg = ImageFont.truetype(r"C:/Windows/Fonts/arial.ttf", 7 * k)
+    bold = ImageFont.truetype(font_path("arialbd.ttf"), 11 * k)
+    reg = ImageFont.truetype(font_path("arial.ttf"), 7 * k)
     y = 150 * k
     lines = [("EILEEN BYRNE", bold), ("Missing since October 17, 1997", reg),
              ("Female, age 48, brown hair, brown eyes, 5'6" + chr(34), reg), ("Last seen at the Marrow Falls Motel", reg)]
@@ -298,15 +301,15 @@ def missing_bug(k=1, payphone=False):
     w, h = 150 * k, 200 * k
     im = _paper(w, h, rng, tint=(230, 228, 216))
     d = ImageDraw.Draw(im)
-    big = ImageFont.truetype(r"C:/Windows/Fonts/arialbd.ttf", 30 * k)
+    big = ImageFont.truetype(font_path("arialbd.ttf"), 30 * k)
     t = "MISSING"
     d.text(((w - d.textlength(t, font=big)) / 2, 5 * k), t, font=big, fill=(20, 18, 18))
     ph = _photo("sil_bug.png", 66 * k, 80 * k)
     x0, y0 = (w - ph.width) // 2, 40 * k
     im.paste(ph, (x0, y0))
     d.rectangle([x0 - k, y0 - k, x0 + ph.width + k, y0 + ph.height + k], outline=(30, 28, 26), width=k)
-    bold = ImageFont.truetype(r"C:/Windows/Fonts/arialbd.ttf", int(11 * k))
-    reg = ImageFont.truetype(r"C:/Windows/Fonts/arial.ttf", int(9 * k))
+    bold = ImageFont.truetype(font_path("arialbd.ttf"), int(11 * k))
+    reg = ImageFont.truetype(font_path("arial.ttf"), int(9 * k))
     y = 126 * k
     lines = [("Last seen: Marrow Falls Motel,", reg), ("October 2002", reg),
              ("Brunette, 5'4" + chr(34) + ", blue eyes,", reg), ("21 years old", reg),

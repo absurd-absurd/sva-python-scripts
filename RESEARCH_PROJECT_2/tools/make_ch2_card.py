@@ -4,7 +4,7 @@ landscape card shape (3:2). Writes export/ch2_card.png (unreal/ch2_ui.py imports
 import os
 from PIL import Image
 
-RP1 = r"C:/Users/fayth/sva-python-scripts/RESEARCH_PROJECT_1"
+RP1 = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "RESEARCH_PROJECT_1")
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "export", "ch2_card.png")
 poster = Image.open(os.path.join(RP1, "export", "hires_pic_missing_eileen.png")).convert("RGBA")
 poster = poster.resize((int(600 * 0.7), int(800 * 0.7)), Image.LANCZOS).rotate(-3, expand=True, resample=Image.BICUBIC)

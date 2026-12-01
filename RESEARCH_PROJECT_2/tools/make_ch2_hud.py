@@ -17,8 +17,8 @@ import os
 import sys
 from contextlib import redirect_stdout
 
-RP1_TOOLS = r"C:/Users/fayth/sva-python-scripts/RESEARCH_PROJECT_1/tools"
 RP2 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RP1_TOOLS = os.path.join(os.path.dirname(RP2), "RESEARCH_PROJECT_1", "tools")
 GEN = os.path.join(RP1_TOOLS, "make_interact_nodes.py")
 TEXT = json.load(open(os.path.join(RP2, "clues.json"), encoding="utf-8"))["game_text"]
 START = json.load(open(os.path.join(RP2, "export", "sets_lakebed.json")))["start"]
