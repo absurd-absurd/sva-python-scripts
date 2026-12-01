@@ -1,5 +1,33 @@
 # MARROW Chapter 2: Under the Lake
 
+## Download and play (Windows only)
+
+Chapter 2 runs on **64-bit Windows 10 or 11** only. There is no Mac or Linux version.
+This is the **work-in-progress build of December 1, 2026** (final due December 14).
+
+1. Download **[MARROW_Ch2_2026-12-01.zip](https://github.com/absurd-absurd/sva-python-scripts/releases/download/marrow-ch2-wip-2026-12-01/MARROW_Ch2_2026-12-01.zip)**, or find it on the
+   [Releases page](https://github.com/absurd-absurd/sva-python-scripts/releases/tag/marrow-ch2-wip-2026-12-01).
+2. Right-click the zip and choose **Extract All...** (the game won't run from inside the zip).
+3. Open the extracted **`MARROW_Ch2`** folder and double-click **`RP1_Horror.exe`**
+   (the name is the shared Unreal project's; it starts straight into Chapter 2).
+4. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the game isn't signed).
+5. On the title screen press **E** to start, then **E** again after the opening. **Headphones recommended.**
+
+**Controls:** W A S D walk (slowly: you're on the bottom of a lake), mouse look, Space jump,
+**E** examine / read, **F** flashlight, **Esc** or **P** pause. It opens in a normal window you can
+resize, maximize or close.
+
+**How it plays:** follow the red lanterns down the gully. Look at things with **E**:
+Mom's bag, the 1974 researchers' case, Freedman's watch, and at the very bottom Mom's coat (the last page
+won't open until you've found the watch). Halfway down, something with a red light circles across the
+path: when its light swings onto you, Cas warns you; get too close and it catches you and you wake back
+up the gully. Watch where it is and slip past. The ending plays when you read the page on the coat, then
+it goes back to the title.
+
+You need a DirectX 12 graphics card, about 1 GB of free space, and 8 GB of memory or more.
+
+## About
+
 Research Project 2. A prequel to MARROW (Research Project 1): you play Cas, on October 17, 2001,
 walking the bottom of Black Hollow Lake to find her mother. Same Unreal project as Chapter 1
 (`Documents/Unreal Projects/RP1_Horror`), its own map: `/Game/Chapter2/Maps/Lakebed`.
