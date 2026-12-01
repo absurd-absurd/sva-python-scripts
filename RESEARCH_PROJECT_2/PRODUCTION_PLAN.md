@@ -51,4 +51,6 @@ Status: **Done** = built and checked in the game · **Review** = built, waiting 
 | Moving things measured from the middle of their bounds, not their pivot: bubbles drew 3-9 m up, hunter spun on the spot | Fixed Dec 1 |
 | Opening: Mom's poster covered "So I'm going in." | Fixed Dec 1 |
 | Last page: "- mom" fell off the bottom of the paper | Fixed Dec 1 |
-| Objects (bag, watch) read on a paper scrap, like notes | Open: your call |
+| Objects (bag, watch) read on a paper scrap, like notes | Fixed Dec 1: short description on the dark screen (your pick) |
+| Hunter never affected you: its 9 m ring sat beside the path | Fixed Dec 1: 6 m ring across the path, faster; warning at 10 m, catch at 4 m |
+| Some lanterns collided with other objects | Fixed Dec 1: lanterns keep clear of trees, rubble and the scatter |

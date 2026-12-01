@@ -12,11 +12,9 @@
   {
    "id": "bag",
    "shape": "zone_small",
-   "paper": "typed",
-   "hand": "print",
    "prompt": "Look",
    "title": "Mom's handbag",
-   "body": "A brown leather shoulder bag, half buried in the silt, the strap torn.\n\nInside: a motel key on a green tag, ROOM 104. Her reading glasses. My school photo from second grade, laminated, like she knew it would get wet.",
+   "body": "Mom's shoulder bag, half sunk in the silt, the strap torn through.\n\nHer room key's still in it. ROOM 104. Her reading glasses. My second-grade photo, laminated.",
    "journal": "Mom's bag, in the silt. Her room key is still in it.",
    "objective": "Her bag. She was here. She really came all the way down here."
   },
@@ -34,11 +32,9 @@
   {
    "id": "watch",
    "shape": "zone_small",
-   "paper": "scrap",
-   "hand": "print",
    "prompt": "Look",
    "title": "A wristwatch",
-   "body": "A man's steel wristwatch on a flat rock, the strap rotted through.\n\nEngraved on the back: FREEDMAN.\n\nThe hands stopped at ten past eleven.",
+   "body": "A man's steel watch on a flat stone. FREEDMAN, engraved on the back.\n\nIt stopped at ten past eleven.",
    "journal": "Freedman's watch. Ten past eleven.",
    "objective": "He's still down here. Then so is she. The light keeps moving further down."
   },

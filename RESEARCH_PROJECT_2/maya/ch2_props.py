@@ -336,13 +336,16 @@ SET_CLEAR = []      # (x, y, radius): the story set pieces; sunken trees and the
 
 
 def clear_spot(x, y, need):
-    """Nudge a set piece's spot until no sunken tree passes within need cm (TREE_SEGS, from sunken_trees)."""
+    """Nudge a set piece's spot until no sunken tree (TREE_SEGS) or rubble rock (RUBBLE) is within need cm;
+    the scatter then keeps off it too (SET_CLEAR)."""
     def worst(px, py):
         d = 1e9
         for (ax, ay, bx, by, r_) in TREE_SEGS:
             vx, vy = bx - ax, by - ay
             t_ = max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy or 1)))
             d = min(d, math.hypot(px - ax - vx * t_, py - ay - vy * t_) - r_)
+        for (rx, ry, sz) in RUBBLE:
+            d = min(d, math.hypot(px - rx, py - ry) - sz * 0.75)
         return d
     best = (x, y)
     for k in range(60):

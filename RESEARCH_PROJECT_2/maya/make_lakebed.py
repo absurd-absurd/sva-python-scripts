@@ -201,6 +201,9 @@ def wall_ledges():
     return n
 
 
+RUBBLE = []         # (x, y, size) of every rubble rock: the sunken lanterns keep clear of them
+
+
 def rubble():
     """Broken rock that fell off the walls and piled up at their foot (the toe), bigger pieces
     nearer the wall. Same ground material: silt settles on top."""
@@ -213,6 +216,7 @@ def rubble():
             e = TOE * r.uniform(0.15, 1.1)
             x = path_x(y) + side * (edge_w(y, side) + e)
             size = r.uniform(25, 90) * (0.5 + e / TOE)
+            RUBBLE.append((x, y, size))
             angular(x, y, bed_z(x, y) - size * 0.12, size * r.uniform(0.9, 1.4), size * r.uniform(0.8, 1.3),
                     size * r.uniform(0.45, 0.75), "lb_ground_mat", seed=n + 7000, yaw=r.uniform(0, 360),
                     tilt=r.uniform(0, 25), chips=r.randint(4, 7))
@@ -305,7 +309,7 @@ def sunken_lanterns():
     while y < 15500:
         side = rng.choice((-1, 1))
         x = path_x(y) + side * rng.uniform(200, half_width(y) * 0.6)
-        spots.append((x, y))
+        spots.append(clear_spot(x, y, 45))              # not inside a sunken tree or a rock (user 2026-12-01)
         y += rng.uniform(1400, 2000)
     for k, (x, y) in enumerate(spots):
         z = bed_z(x, y) - 3                               # sunk a little into the silt
@@ -672,7 +676,7 @@ def export_prop(name, mesh):
     return path, mats
 
 
-HUNTER_R = 900.0       # the hunter swims round a ring this wide (cm) over the gully
+HUNTER_R = 600.0       # the hunter swims round a ring this wide (cm), right across the path you walk (was 9 m: you could pass it by)
 
 
 def hunter_on_ring():

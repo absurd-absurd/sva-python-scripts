@@ -52,13 +52,13 @@ exec(compile(src, GEN, "exec"), ns)
 # head and it has you: the growl, the picture warps, and you're back at the checkpoint before its ring.
 SETS = json.load(open(os.path.join(RP2, "export", "sets_lakebed.json")))
 HUNT_C = SETS["hunter"]
-HUNTER_R, HEAD_FWD, ORBIT = 900.0, 220.0, 0.07          # make_lakebed HUNTER_R; its head is ~2.2 m ahead of the ring point
-CATCH_DIST = 380.0
+HUNTER_R, HEAD_FWD, ORBIT = 600.0, 220.0, 0.11          # make_lakebed HUNTER_R; its head is ~2.2 m ahead of the ring point
+CATCH_DIST = 400.0
 CHECKPOINT = SETS["checkpoint"]
 CAUGHT_LINE = "It had me... Its light. I can't let that light find me."
 # before that, its light finds you: within NOTICE_DIST a low hit, a short warp and Cas's warning (at most
 # every NOTICE_GAP seconds), so you get a chance to back off before it catches you
-NOTICE_DIST, NOTICE_GAP = 800.0, 10.0
+NOTICE_DIST, NOTICE_GAP = 1000.0, 10.0
 NOTICE_LINE = "Its light swung round onto me. Back. Get back, slowly."
 
 

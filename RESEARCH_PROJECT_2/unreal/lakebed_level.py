@@ -382,7 +382,7 @@ sway += Nrm * Breath * (0.5 + 0.5 * sin(T * 0.35));
 # per Maya material: the M_Ch2_Sway numbers it gets (anything not given stays 0; RiseHeight 900).
 # Every part of one moving thing must get the same motion, or it comes apart.
 FISH = {"Orbit": 0.13}
-HUNTER = {"Orbit": 0.07, "Swim": 18.0, "SwimHead": 0.28}   # 9 m out: ~63 cm/s round its ring; head ~2.5 m ahead of the ring point
+HUNTER = {"Orbit": 0.11, "Swim": 18.0, "SwimHead": 0.42}   # 9 m out: ~63 cm/s round its ring; head ~2.5 m ahead of the ring point
 BREATHER = {"Breath": 45.0}
 SWAY = {
     "weed_mat": {"SwayAmp": 12.0, "SwayHeight": 160.0, "SwaySpeed": 0.9},
