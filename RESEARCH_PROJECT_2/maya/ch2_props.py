@@ -17,13 +17,18 @@ Props (own meshes, placed by unreal/lakebed_level.py with their own materials):
 
 CH2_MATS = {
     "bag_leather_mat": (0.16, 0.08, 0.04), "bag_strap_mat": (0.12, 0.06, 0.03), "brass_dull_mat": (0.3, 0.24, 0.1),
-    "case_alu_mat": (0.32, 0.33, 0.32), "case_foam_mat": (0.04, 0.04, 0.04), "case_rust_mat": (0.22, 0.12, 0.06),
+    "case_alu_mat": (0.2, 0.21, 0.2), "case_foam_mat": (0.04, 0.04, 0.04), "case_rust_mat": (0.22, 0.12, 0.06),
     "seeglass_jar_mat": (0.3, 0.38, 0.32), "watch_steel_mat": (0.35, 0.35, 0.33), "watch_face_mat": (0.6, 0.58, 0.5),
-    "watch_strap_mat": (0.1, 0.07, 0.05), "coat_wool_mat": (0.2, 0.14, 0.09), "coat_lining_mat": (0.12, 0.05, 0.05),
+    "watch_strap_mat": (0.1, 0.07, 0.05), "coat_wool_mat": (0.08, 0.06, 0.04), "coat_lining_mat": (0.1, 0.03, 0.03),
     "figure_mat": (0.01, 0.01, 0.01), "hunter_skin_mat": (0.05, 0.06, 0.05), "hunter_belly_mat": (0.16, 0.15, 0.12),
     "hunter_teeth_mat": (0.5, 0.48, 0.4), "hunter_eye_mat": (0.02, 0.02, 0.02), "hunter_lure_mat": (1.0, 0.06, 0.02),
     "breather_lure_mat": (1.0, 0.06, 0.02),
     "breather_skin_mat": (0.06, 0.07, 0.06), "breather_rib_mat": (0.03, 0.035, 0.03),
+    # second pass (2026-12-01): props built like the real thing
+    "glasses_frame_mat": (0.05, 0.04, 0.03), "key_tag_mat": (0.04, 0.22, 0.08), "case_rim_mat": (0.24, 0.25, 0.24),
+    "case_slot_mat": (0.01, 0.01, 0.01), "tripod_wood_mat": (0.2, 0.13, 0.06), "jar_label_mat": (0.36, 0.33, 0.24),
+    "watch_hand_mat": (0.03, 0.03, 0.03), "watch_glass_mat": (0.25, 0.3, 0.28), "coat_button_mat": (0.06, 0.04, 0.03),
+    "breather_plate_mat": (0.05, 0.055, 0.045), "breather_gill_mat": (0.012, 0.01, 0.01),
 }
 
 CLUE_SPOTS = {}      # clue id -> (x, y, z, yaw): where unreal/place_clues2.py puts the page/object
@@ -35,97 +40,331 @@ def _lantern_side(i, dx, dy):
     return x + dx, y + dy
 
 
+# ---------- helpers for the set pieces ----------
+
+def built_local(build, x, y, z, yaw):
+    """Run build() with the prop at the origin facing +y (local u = x, v = y, z up from the silt),
+    then turn everything it made by yaw and move it to (x, y, z). Returns its parts."""
+    before = len(PARTS)
+    build()
+    parts = PARTS[before:]
+    for p in parts:
+        cmds.rotate(0, -yaw, 0, p, pivot=(0, 0, 0), relative=True)
+        cmds.move(x, z, y, p, relative=True)
+    return parts
+
+
+def disc(cx, cy, cz, rx, ry, h, mat, yaw=0.0, sides=20):
+    """A flat round or oval plate lying down (rx across, ry along), h thick, centred on cx, cy, cz."""
+    c = cmds.polyCylinder(r=1, h=h, sx=sides, sy=1, sz=1, ch=False)[0]
+    cmds.scale(rx, 1, ry, c)
+    cmds.makeIdentity(c, apply=True, s=True)
+    return _place(c, cx, cy, cz, mat, yaw=yaw)
+
+
+def strip(p0, p1, w, h, mat):
+    """A flat band (a strap, a hand of a watch) from p0 to p1, w wide, h thick, lying flat."""
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    L = math.hypot(dx, dy) or 0.01
+    yaw = math.degrees(math.atan2(dy, dx)) - 90.0
+    return rbevel((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2, w, L, h, mat,
+                  r=min(0.3, h / 3.0), yaw=yaw, tilt_y=-math.degrees(math.atan2(p1[2] - p0[2], L)))
+
+
+def flatten(obj, k, about_z):
+    """Squash a part to k of its height round world height about_z (an empty sleeve lying flat)."""
+    cmds.makeIdentity(obj, apply=True, t=True, r=True, s=True)      # so the squash is straight down, not along the part
+    bb = cmds.exactWorldBoundingBox(obj)
+    cmds.scale(1, k, 1, obj, pivot=((bb[0] + bb[3]) / 2, about_z, (bb[2] + bb[5]) / 2), relative=True)
+    return obj
+
+
+def cloth(x, y, yaw, v0, v1, nu, nv, span, lift, mat, thick=1.0):
+    """A piece of fabric lying on the silt. Local rows v0..v1 (cm along the piece), each row from
+    span(v) = (u_left, u_right); every point sits at the silt + lift(u, v). Turned by yaw round x, y."""
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    m = cmds.polyPlane(w=1, h=1, sx=nu, sy=nv, ch=False)[0]
+    pts = []
+    for px, _, pz in _verts(m):
+        v = v0 + (pz + 0.5) * (v1 - v0)
+        lo, hi = span(v)
+        u = lo + (px + 0.5) * (hi - lo)
+        wx, wy = x + u * c - v * s, y + u * s + v * c
+        pts.append((wx, bed_z(wx, wy) + lift(u, v), wy))
+    _set_verts(m, pts)
+    cmds.polyExtrudeFacet(m + ".f[*]", keepFacesTogether=True, localTranslateZ=thick, ch=False)
+    cmds.polySoftEdge(m, angle=70, ch=False)
+    return keep(m, mat)
+
+
 # ---------- set pieces ----------
 
 def handbag(x, y, yaw):
-    z = bed_z(x, y) - 4
-    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-    at = lambda u, v: (x + u * c - v * s, y + u * s + v * c)
-    rsoft(x, y, z + 9, 32, 13, 22, "bag_leather_mat", sag=2.0, jitter=0.6, smooth=2, seed=31, yaw=yaw, tilt_y=12)   # the bag, tipped
-    px, py = at(0, 6.8)
-    rsoft(px, py, z + 14, 30, 2.2, 15, "bag_leather_mat", jitter=0.4, smooth=1, seed=32, yaw=yaw, tilt_y=12)          # the flap
-    bx, by = at(0, 8.2)
-    rbevel(bx, by, z + 9, 4, 0.8, 3, "brass_dull_mat", r=0.3, yaw=yaw)                                                   # clasp
-    pts = [at(-14, 0), at(-30, 18), at(-12, 40), at(14, 36), at(26, 12)]                                                 # the strap, lying in a loop
-    for (ax, ay), (bx2, by2) in zip(pts, pts[1:]):
-        tube((ax, ay, bed_z(ax, ay) + 0.8), (bx2, by2, bed_z(bx2, by2) + 0.8), 1.0, "bag_strap_mat", sides=6)
-    ex, ey = at(26, 12)
-    tube((ex, ey, bed_z(ex, ey) + 0.8), (ex + 6, ey - 3, bed_z(ex, ey) + 0.6), 0.9, "bag_strap_mat", sides=6)        # torn end
+    """Eileen's shoulder bag lying on its back in the silt, flap up and the clasp undone: a stiff
+    leather body with side seams, a rounded flap, a brass turn-lock, D-rings, the strap lying in a
+    loop and torn through. Her reading glasses have slid out beside it, the green key tag sticks
+    out from under the flap."""
+    z = bed_z(x, y)
+    W, H, D = 30.0, 22.0, 10.0          # width, height (lying along v), depth (up)
+
+    def build():
+        zc = D / 2 - 2.5                                                                # sunk 2.5 cm
+        rbevel(0, 0, zc, W, H, D, "bag_leather_mat", r=2.0, seg=3)                       # body
+        for u in (-W / 2 - 0.05, W / 2 + 0.05):                                           # side seams (gussets)
+            tube((u, -H / 2 + 2, zc + 0.5), (u, H / 2 - 2, zc + 0.5), 0.35, "bag_strap_mat", sides=5)
+        top = zc + D / 2
+        rbevel(0, 2.5, top + 0.45, W - 0.4, 15, 0.9, "bag_leather_mat", r=0.3)          # the flap, lifted a little
+        disc(0, -5.0, top + 0.42, W / 2 - 0.2, 5.5, 0.84, "bag_leather_mat", sides=24)   # its rounded edge
+        rbevel(0, -8.6, top + 1.0, 4.2, 2.6, 0.4, "brass_dull_mat", r=0.15)              # turn-lock plate
+        disc(0, -8.6, top + 1.45, 0.9, 0.9, 0.6, "brass_dull_mat", sides=10)              # its knob
+        rbevel(0, -11.2, zc + 2.0, 4.6, 0.5, 2.4, "brass_dull_mat", r=0.15)              # the catch on the front
+        for u in (-W / 2 - 0.6, W / 2 + 0.6):                                             # D-rings
+            ring(u, H / 2 - 3, top - 1.0, 1.4, 0.3, "brass_dull_mat", axis="x", sides=10)
+        # the strap: 2.5 cm flat leather from one D-ring out in a loose loop; torn at the far end
+        pts = [(-W / 2 - 1, H / 2 - 3, top - 2), (-W / 2 - 9, H / 2 + 4, 0.4), (-W / 2 - 16, H / 2 + 22, 0.3),
+               (-4, H / 2 + 34, 0.3), (14, H / 2 + 28, 0.3), (W / 2 + 8, H / 2 + 12, 0.3)]
+        for a, b in zip(pts, pts[1:]):
+            strip(a, b, 2.5, 0.45, "bag_strap_mat")
+        e = pts[-1]
+        for k in (-0.7, 0.0, 0.8):                                                        # frayed, torn end
+            tube((e[0], e[1], 0.3), (e[0] + 3.5 + k, e[1] - 2.2 + k * 1.5, 0.15), 0.22, "bag_strap_mat", sides=4)
+        strip((W / 2 + 1, H / 2 - 3, top - 2), (W / 2 + 5, H / 2 + 3, 0.4), 2.5, 0.45, "bag_strap_mat")  # stub on the other ring
+        # her reading glasses, slid out past the bag's top edge, folded
+        gx, gy = 9.0, H / 2 + 9
+        for sgn in (-1, 1):
+            ring(gx + sgn * 3.0, gy, 0.6, 2.3, 0.22, "glasses_frame_mat", sides=14)         # rims
+            disc(gx + sgn * 3.0, gy, 0.6, 2.15, 2.15, 0.14, "seeglass_jar_mat", sides=14)  # lenses
+            tube((gx + sgn * 5.3, gy, 0.6), (gx + sgn * 4.6, gy - 9.5, 0.5), 0.18, "glasses_frame_mat", sides=4)  # folded arms
+        tube((gx - 0.8, gy, 1.0), (gx + 0.8, gy, 1.0), 0.2, "glasses_frame_mat", sides=4)                        # bridge
+        # the motel key on its green diamond tag, half out from under the flap
+        rbevel(-8, H / 2 + 2.5, top - 2.2, 4.2, 4.2, 0.35, "key_tag_mat", r=0.12, yaw=45)
+        ring(-8, H / 2 + 5.4, top - 2.2, 0.8, 0.15, "brass_dull_mat", sides=8)
+        rbevel(-8, H / 2 + 8.0, top - 2.3, 0.9, 3.6, 0.25, "brass_dull_mat", r=0.08)    # key blade
+        disc(-8, H / 2 + 6.4, top - 2.3, 1.3, 1.1, 0.25, "brass_dull_mat", sides=10)     # key bow
+    built_local(build, x, y, z, yaw)
     return z
 
 
 def research_case(x, y, yaw):
-    """A 1970s aluminium field case, lid flopped open, foam inside, rust at the corners."""
-    z = bed_z(x, y) - 3
-    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-    at = lambda u, v: (x + u * c - v * s, y + u * s + v * c)
-    rbevel(x, y, z + 9, 52, 36, 18, "case_alu_mat", r=1.5, yaw=yaw)                       # the box
-    rbevel(x, y, z + 17.6, 48, 32, 1.2, "case_foam_mat", r=0.4, yaw=yaw)                  # foam inside
-    lx, ly = at(0, -24)
-    rbevel(lx, ly, z + 20, 52, 4, 30, "case_alu_mat", r=1.2, yaw=yaw, tilt_x=-18)         # lid, open and leaning back
-    for u in (-24, 24):
-        for v in (-16, 16):
-            cx_, cy_ = at(u, v)
-            sphere(cx_, cy_, z + 2, 2.4, "case_rust_mat", sides=6, scale=(1, 1, 0.7))     # rusted corner caps
-    hx, hy = at(0, 18.5)
-    tube((hx - 7 * c, hy - 7 * s, z + 12), (hx + 7 * c, hy + 7 * s, z + 12), 0.9, "case_rust_mat", sides=6)   # handle
-    # a fallen survey tripod beside it
-    tx, ty = at(80, 10)
-    for k in range(3):
-        a = math.radians(yaw + 20 + k * 9)
-        tube((tx, ty, bed_z(tx, ty) + 3), (tx + math.cos(a) * 150, ty + math.sin(a) * 150, bed_z(tx, ty) + 2 + k * 3),
-             1.6, "case_rust_mat", sides=6)
-    # sample jars, two upright, one on its side
-    for k, (u, v, lying) in enumerate(((-45, 20, False), (-52, 6, False), (-40, -14, True))):
-        jx, jy = at(u, v)
-        jz = bed_z(jx, jy) - 1
-        if lying:
-            tube((jx - 6, jy, jz + 4), (jx + 6, jy, jz + 4), 4, "seeglass_jar_mat", sides=10)
-        else:
-            frustum(jx, jy, jz, jz + 13, 4, 4, "seeglass_jar_mat", sides=10)
-            frustum(jx, jy, jz + 13, jz + 15, 3.2, 3.2, "case_rust_mat", sides=10)
-    return z + 18.3                                                                       # the log lies on the foam
+    """The 1974 researchers' aluminium field case, open: thin walls with a rolled rim, rusted corner
+    caps, two latches and a handle on the front, foam with instrument cut-outs inside; its lid hinged
+    up and back (egg-crate foam in the lid). Beside it a collapsed survey tripod and sample jars."""
+    z = bed_z(x, y) - 2.0
+    L, Wd, Hh, t = 52.0, 36.0, 17.0, 1.0
+
+    def build():
+        rbevel(0, 0, 0.6, L, Wd, 1.2, "case_alu_mat", r=0.4)                                         # bottom
+        for sgn in (-1, 1):
+            rbevel(sgn * (L / 2 - t / 2), 0, Hh / 2, t, Wd, Hh, "case_alu_mat", r=0.3)              # ends
+            rbevel(0, sgn * (Wd / 2 - t / 2), Hh / 2, L - 2 * t, t, Hh, "case_alu_mat", r=0.3)      # front, back
+            rbevel(sgn * (L / 2 - 0.3), 0, Hh - 0.7, 1.6, Wd + 0.6, 1.4, "case_rim_mat", r=0.4)    # rolled rim
+            rbevel(0, sgn * (Wd / 2 - 0.3), Hh - 0.7, L - 1.0, 1.6, 1.4, "case_rim_mat", r=0.4)
+        for u in (-1, 1):
+            for v in (-1, 1):
+                for h in (1.8, Hh - 1.8):
+                    rbevel(u * (L / 2 - 0.6), v * (Wd / 2 - 0.6), h, 3.6, 3.6, 3.4, "case_rust_mat", r=0.8)   # corner caps
+        rbevel(0, 0, Hh - 3.5, L - 2 * t - 0.2, Wd - 2 * t - 0.2, 4.0, "case_foam_mat", r=0.3)       # foam block
+        for (u, v, a, b) in ((-12, 4, 16, 7), (10, -6, 20, 5), (14, 8, 6, 6)):                       # cut-outs
+            rbevel(u, v, Hh - 1.48, a, b, 0.06, "case_slot_mat", r=0.02)
+        for u in (-14, 14):                                                                         # latches
+            rbevel(u, Wd / 2 + 0.5, Hh - 3.0, 4.5, 1.0, 5.0, "case_rust_mat", r=0.3)
+        for u in (-8, 8):
+            rbevel(u, Wd / 2 + 0.6, 10.0, 2.2, 1.2, 3.0, "case_rust_mat", r=0.3)                     # handle mounts
+        tube((-8, Wd / 2 + 2.6, 9.0), (8, Wd / 2 + 2.6, 9.0), 1.0, "case_rust_mat", sides=8)        # handle
+        # the lid, built closed on top, then swung up and back 110 degrees on its hinge
+        before = len(PARTS)
+        lt = 5.0
+        rbevel(0, 0, Hh + lt - 0.6, L, Wd, 1.2, "case_alu_mat", r=0.4)
+        for sgn in (-1, 1):
+            rbevel(sgn * (L / 2 - t / 2), 0, Hh + lt / 2, t, Wd, lt, "case_alu_mat", r=0.3)
+            rbevel(0, sgn * (Wd / 2 - t / 2), Hh + lt / 2, L - 2 * t, t, lt, "case_alu_mat", r=0.3)
+        rbevel(0, 0, Hh + lt - 1.9, L - 2.2, Wd - 2.2, 1.4, "case_foam_mat", r=0.3)                  # egg-crate foam
+        for i in range(7):
+            for j in range(5):
+                sphere(-19.5 + i * 6.5, -12 + j * 6, Hh + lt - 2.6, 2.4, "case_foam_mat", sides=6, scale=(1, 1, 0.45))
+        for u in (-14, 14):
+            rbevel(u, Wd / 2 + 0.5, Hh + 1.6, 4.0, 1.0, 2.4, "case_rust_mat", r=0.3)                  # latch keepers
+        for p in PARTS[before:]:
+            cmds.rotate(-110, 0, 0, p, pivot=(0, Hh, -Wd / 2), relative=True)
+        tube((-L / 2 + 3, -Wd / 2 - 0.4, Hh), (L / 2 - 3, -Wd / 2 - 0.4, Hh), 0.6, "case_rim_mat", sides=8)   # hinge
+        # a survey tripod, legs folded together, fallen beside it (wooden legs, metal feet)
+        hx, hy = 70.0, 6.0
+        tube((hx, hy, 6.0), (hx + 4, hy, 6.0), 6.0, "case_rust_mat", sides=12)                      # head plate
+        for dy, dz in ((-2.2, 2.6), (2.2, 2.6), (0, 5.8)):
+            a = (hx + 4, hy + dy, dz)
+            m = (hx + 104, hy + dy * 2.5, max(1.6, dz - 0.8))
+            e = (hx + 150, hy + dy * 3.2, 1.1)
+            tube(a, m, 1.6, "tripod_wood_mat", sides=8)
+            tube(m, e, 1.05, "case_rust_mat", sides=8)
+            tube(e, (e[0] + 4, e[1], 0.8), 0.5, "case_rust_mat", sides=6)                          # spike foot
+        # sample jars: two upright, one on its side; each with a lid and a paper label
+        for (u, v, lying) in ((-45, 20, False), (-53, 7, False), (-42, -16, True)):
+            if lying:
+                tube((u - 6, v, 4.0), (u + 6, v, 4.0), 4.0, "seeglass_jar_mat", sides=12)
+                tube((u + 6, v, 4.0), (u + 8, v, 4.0), 3.4, "case_rust_mat", sides=12)
+                tube((u - 3, v, 4.0), (u + 3, v, 4.0), 4.06, "jar_label_mat", sides=12)
+            else:
+                frustum(u, v, 0, 13, 4, 4, "seeglass_jar_mat", sides=12)
+                frustum(u, v, 13, 15.5, 3.4, 3.4, "case_rust_mat", sides=12)
+                frustum(u, v, 4, 10, 4.06, 4.06, "jar_label_mat", sides=12, open_ends=True)
+    built_local(build, x, y, z, yaw)
+    return z + Hh - 1.4                                                                   # the log lies on the foam
+
+
+def flat_rock(cx, cy, cz, sx, sy, sz, mat, seed, yaw=0.0):
+    """A flat slab of broken stone: chipped like angular(), its top split off flat (somewhere to set
+    a watch). Returns the height of its top."""
+    r = random.Random(seed)
+    m = cmds.polySphere(r=1, sx=12, sy=8, ch=False)[0]
+    pts = []
+    for x_, y_, z_ in _verts(m):
+        k = 1.0 + r.uniform(-0.1, 0.1)
+        pts.append([x_ * k, y_ * k, z_ * k])
+    for _ in range(7):
+        a, b = r.uniform(0, 6.283), r.uniform(-0.3, 0.5)
+        n = (math.cos(a) * math.cos(b), math.sin(b), math.sin(a) * math.cos(b))
+        d = r.uniform(0.7, 0.9)
+        for q in pts:
+            t_ = q[0] * n[0] + q[1] * n[1] + q[2] * n[2]
+            if t_ > d:
+                for i in range(3):
+                    q[i] -= (t_ - d) * n[i]
+    for q in pts:
+        q[1] = max(min(q[1], 0.45), -0.5)                 # split flat on top, flat underneath
+    _set_verts(m, [tuple(q) for q in pts])
+    cmds.scale(sx / 2.0, sz / 2.0, sy / 2.0, m)
+    cmds.rotate(0, yaw, 0, m)
+    cmds.move(cx, cz, cy, m)
+    cmds.makeIdentity(m, apply=True, t=True, r=True, s=True)
+    cmds.polySoftEdge(m, angle=35, ch=False)
+    keep(m, mat)
+    return cz + 0.45 * sz / 2.0
 
 
 def watch(x, y):
+    """Freedman's watch on a flat broken rock: a steel case with a bezel, crown and lugs, a cream face
+    with hour marks and the hands stopped at ten past eleven, a domed crystal, the leather strap
+    rotted through (one half short and broken, the other with its buckle)."""
     z = bed_z(x, y)
-    rbevel(x, y, z + 6, 40, 30, 14, "rock_mat", r=4)                                     # a flat rock
-    top = z + 13
-    frustum(x, y, top, top + 0.9, 2.0, 1.9, "watch_steel_mat", sides=16)                  # case
-    frustum(x, y, top + 0.9, top + 1.0, 1.7, 1.7, "watch_face_mat", sides=16)             # face
-    for sgn in (-1, 1):
-        rbevel(x + sgn * 4.6, y, top + 0.3, 7, 1.8, 0.5, "watch_strap_mat", r=0.2)        # strap halves
+    top = flat_rock(x, y, z + 4, 46, 34, 20, "rock_mat", seed=77, yaw=15)
+
+    def build():
+        frustum(0, 0, 0, 0.9, 2.0, 1.9, "watch_steel_mat", sides=20)                          # case
+        ring(0, 0, 0.95, 1.85, 0.2, "watch_steel_mat", sides=20)                              # bezel
+        disc(0, 0, 0.92, 1.68, 1.68, 0.06, "watch_face_mat", sides=20)                        # face
+        for k in range(12):                                                                    # hour marks
+            a = math.radians(90 - k * 30)
+            rbevel(math.cos(a) * 1.4, math.sin(a) * 1.4, 0.97, 0.12, 0.35 if k % 3 else 0.5, 0.03,
+                   "watch_hand_mat", r=0.01, yaw=math.degrees(a) - 90)
+        for ang, L in ((90 - (11 + 10 / 60.0) * 30, 0.95), (90 - 10 * 6, 1.4)):               # hands at 11:10
+            a = math.radians(ang)
+            strip((0, 0, 1.0), (math.cos(a) * L, math.sin(a) * L, 1.0), 0.14, 0.03, "watch_hand_mat")
+        sphere(0, 0, 0.95, 1.7, "watch_glass_mat", sides=16, scale=(1, 1, 0.12))              # crystal
+        tube((2.0, 0, 0.5), (2.6, 0, 0.5), 0.3, "watch_steel_mat", sides=8)                   # crown
+        for sgn in (-1, 1):
+            for su in (-1, 1):
+                rbevel(su * 0.8, sgn * 2.3, 0.45, 0.5, 1.2, 0.6, "watch_steel_mat", r=0.1)  # lugs
+        strip((0, 2.6, 0.3), (0.3, 7.5, 0.2), 1.8, 0.35, "watch_strap_mat")                 # strap, buckle side
+        strip((0.3, 7.5, 0.2), (0.5, 10.5, 0.2), 1.8, 0.35, "watch_strap_mat")
+        ring(0.5, 10.0, 0.45, 1.0, 0.13, "watch_steel_mat", axis="y", sides=10)             # buckle
+        strip((0, -2.6, 0.3), (-0.4, -5.2, 0.2), 1.8, 0.35, "watch_strap_mat")              # short half, rotted
+        for k in (-0.5, 0.4):
+            tube((-0.4 + k, -5.2, 0.2), (-0.6 + k * 1.6, -6.4, 0.18), 0.15, "watch_strap_mat", sides=4)
+    built_local(build, x, y, top, 25)
     return top + 1.0
 
 
 def coat(x, y, yaw):
-    """Her long wool coat lying spread out, arms out, the lining showing at the collar."""
-    z = bed_z(x, y)
+    """Her long wool coat lying face up and open on the basin floor, as if someone had lain in it:
+    the back (dark lining up), two fronts with the lining showing between them, lapels, a collar,
+    sleeves flung out flat, horn buttons, pocket flaps.
+    (x, y) is the middle of the coat."""
+    Lc = 116.0
+    half = lambda v: 30.0 - 7.0 * (v + Lc / 2) / Lc                    # hem wider than the shoulders
+    gap = lambda v: 2.5 + 14.4 * max(0.0, 0.5 - v / Lc) ** 1.3        # open more toward the hem
+
+    def F(u, v):                                                       # drape: long folds down the coat
+        return 1.3 * max(0.0, math.sin(u * 0.27 + 0.8 * math.sin(v * 0.045))) ** 2 + 0.35 * math.sin(v * 0.11 + u * 0.06)
+
+    def lifted(base):
+        def f(u, v):
+            e = 1.0 - min(1.0, abs(u) / (half(v) + 1.0)) ** 5             # edges settle into the silt
+            return base + (F(u, v) + 0.4) * e + 0.05 * (1 - e)
+        return f
+    v0, v1 = -Lc / 2, Lc / 2
+    cloth(x, y, yaw, v0, v1 + 3, 16, 30, lambda v: (-half(v), half(v)), lifted(0.3), "coat_lining_mat", thick=0.9)       # back (lining up)
+    cloth(x, y, yaw, v0, v1, 9, 30, lambda v: (-half(v) - 0.4, -gap(v)), lifted(1.35), "coat_wool_mat", thick=1.1)        # left front
+    cloth(x, y, yaw, v0, v1, 9, 30, lambda v: (gap(v), half(v) + 0.4), lifted(1.35), "coat_wool_mat", thick=1.1)          # right front
+    lap = lambda v: 11.0 * max(0.0, (v - 14.0) / (v1 - 14.0)) ** 0.8
+    cloth(x, y, yaw, 14.0, v1 - 2, 4, 12, lambda v: (-gap(v) - lap(v) - 0.01, -gap(v)), lifted(2.6), "coat_wool_mat", thick=0.8)  # lapels
+    cloth(x, y, yaw, 14.0, v1 - 2, 4, 12, lambda v: (gap(v), gap(v) + lap(v) + 0.01), lifted(2.6), "coat_wool_mat", thick=0.8)
+    cloth(x, y, yaw, v1 - 3, v1 + 9, 10, 3, lambda v: (-15.0, 15.0), lambda u, v: 3.6 + 0.5 * math.cos(u * 0.2),
+          "coat_wool_mat", thick=1.2)                                                                                       # collar
     c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
     at = lambda u, v: (x + u * c - v * s, y + u * s + v * c)
-    rsoft(x, y, z + 2.5, 58, 112, 6, "coat_wool_mat", jitter=1.2, sag=1.5, smooth=2, seed=41, yaw=yaw)              # body
-    for sgn in (-1, 1):
-        a0 = at(sgn * 26, 38)
-        a1 = at(sgn * 70, 10)
-        tube((a0[0], a0[1], z + 3), (a1[0], a1[1], bed_z(*a1) + 2.5), 6, "coat_wool_mat", sides=8)                   # sleeves
-    cx_, cy_ = at(0, 52)
-    rsoft(cx_, cy_, z + 5, 34, 12, 5, "coat_lining_mat", jitter=0.6, smooth=1, seed=42, yaw=yaw)                    # collar
-    for k in range(3):
-        bx, by = at(4, 20 - k * 22)
-        sphere(bx, by, z + 6, 1.4, "brass_dull_mat", sides=6, scale=(1, 1, 0.5))                                     # buttons
-    return z + 6.2
+    for sgn, elbow, cuff in ((-1, (-50, 30), (-60, -6)), (1, (52, 46), (80, 56))):        # sleeves: one down, one flung out
+        sh = at(sgn * (half(v1 - 10) - 2), v1 - 10)
+        el, cu = at(*elbow), at(*cuff)
+        R = 7.0
+        pa = (sh[0], sh[1], bed_z(*sh) + 3.0)
+        pb = (el[0], el[1], bed_z(*el) + 2.6)
+        pc = (cu[0], cu[1], bed_z(*cu) + 2.4)
+        for p, q, r_ in ((pa, pb, R), (pb, pc, R * 0.88)):
+            flatten(tube(p, q, r_, "coat_wool_mat", sides=12), 0.42, (p[2] + q[2]) / 2)
+        flatten(sphere(pb[0], pb[1], pb[2], R * 0.95, "coat_wool_mat", sides=10), 0.42, pb[2])            # the bend
+        d = [pc[i] - pb[i] for i in range(3)]
+        n = math.sqrt(sum(k * k for k in d))
+        cf = tuple(pc[i] - d[i] / n * 7 for i in range(3))
+        flatten(tube(cf, pc, R * 0.92, "coat_wool_mat", sides=12), 0.45, pc[2])                            # turned cuff
+        flatten(tube(pc, tuple(pc[i] + d[i] / n * 0.5 for i in range(3)), R * 0.6, "coat_lining_mat", sides=12), 0.4, pc[2])
+    top = lambda u, v: bed_z(*at(u, v)) + lifted(1.35)(u, v) + 1.1
+    for v in (-22.0, -4.0, 14.0):                                                             # horn buttons
+        u = gap(v) + 4.5
+        bx, by = at(u, v)
+        frustum(bx, by, top(u, v), top(u, v) + 0.7, 1.6, 1.4, "coat_button_mat", sides=12)
+        hu = -gap(v) - 4.5
+        hx, hy = at(hu, v)                                                                    # their buttonholes
+        rbevel(hx, hy, top(hu, v) + 0.04, 2.6, 0.5, 0.1, "coat_lining_mat", r=0.03, yaw=yaw)
+    for sgn in (-1, 1):                                                                       # pocket flaps
+        u, v = sgn * 17.0, -30.0
+        px, py = at(u, v)
+        rbevel(px, py, top(u, v) + 0.35, 16, 6, 0.7, "coat_wool_mat", r=0.25, yaw=yaw)
+    return bed_z(x, y) + 6.0
+
+
+SET_CLEAR = []      # (x, y, radius): the story set pieces; sunken trees and the scatter keep away
+
+
+def clear_spot(x, y, need):
+    """Nudge a set piece's spot until no sunken tree passes within need cm (TREE_SEGS, from sunken_trees)."""
+    def worst(px, py):
+        d = 1e9
+        for (ax, ay, bx, by, r_) in TREE_SEGS:
+            vx, vy = bx - ax, by - ay
+            t_ = max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy or 1)))
+            d = min(d, math.hypot(px - ax - vx * t_, py - ay - vy * t_) - r_)
+        return d
+    best = (x, y)
+    for k in range(60):
+        a, rr = k * 2.4, 25.0 * k ** 0.8
+        px, py = x + math.cos(a) * rr, y + math.sin(a) * rr
+        if worst(px, py) > need and abs(px - path_x(py)) < half_width(py) * 0.7:
+            best = (px, py)
+            break
+    SET_CLEAR.append((best[0], best[1], need))
+    return best
 
 
 def story_set():
-    """Build the clue set pieces and note where each clue's page/object goes."""
-    bx, by = _lantern_side(1, -120, 70)
+    """Build the clue set pieces (kept clear of the sunken trees) and note where each clue's page/object goes."""
+    bx, by = clear_spot(*_lantern_side(1, -120, 70), 110)
     CLUE_SPOTS["bag"] = (bx, by, handbag(bx, by, 30) + 20, 30)
-    cx_, cy_ = _lantern_side(3, -160, 40)
-    CLUE_SPOTS["log_1974"] = (cx_, cy_, research_case(cx_, cy_, -20), -20)
-    wx, wy = _lantern_side(6, 140, 30)
+    cx_, cy_ = clear_spot(*_lantern_side(3, -160, 40), 170)
+    CLUE_SPOTS["log_1974"] = (cx_, cy_, research_case(cx_, cy_, 160), 160)      # front toward you as you come down the gully
+    wx, wy = clear_spot(*_lantern_side(6, 140, 30), 90)
     CLUE_SPOTS["watch"] = (wx, wy, watch(wx, wy), 0)
     ky = 16300
-    kx = path_x(ky)
+    kx, ky = clear_spot(path_x(ky), ky, 140)
     CLUE_SPOTS["last_page"] = (kx, ky, coat(kx, ky, 10), 10)
 
 
@@ -146,6 +385,16 @@ def figure_parts():
 
 # ---------- the hunter (a prop) ----------
 
+def fin(outline, thick, mat="hunter_skin_mat"):
+    """A thin fin standing upright in the hunter's own plane (x along the body, z up): outline = (x, z) points."""
+    f = cmds.polyCreateFacet(p=[(x, z, 0.0) for x, z in outline], ch=False)[0]
+    cmds.polyTriangulate(f, ch=False)
+    cmds.polyExtrudeFacet(f + ".f[*]", keepFacesTogether=True, localTranslateZ=thick, ch=False)
+    cmds.move(0, 0, -thick / 2.0, f, relative=True)
+    cmds.makeIdentity(f, apply=True, t=True)
+    return keep(f, mat)
+
+
 def hunter_parts():
     """The red-lure hunter: ~4.5 m eel-like body tapering to a fin, a broad head with an open jaw
     full of needle teeth, a stalk over its head ending in a red glowing bulb (the light that
@@ -159,7 +408,9 @@ def hunter_parts():
         tube((x0, 0, z0), (x1, 0, z1), r0, "hunter_skin_mat", sides=10)
         sphere(x1, 0, z1, r1 * 1.02, "hunter_skin_mat", sides=8)
         tube((x0, 0, z0 - r0 * 0.55), (x1, 0, z1 - r1 * 0.55), r0 * 0.5, "hunter_belly_mat", sides=8)
-    rsoft(-330, 0, 0, 40, 4, 60, "hunter_skin_mat", jitter=3, smooth=1, seed=3)              # tail fin
+    fin([(-250, 0), (-300, 20), (-360, 34), (-430, 52), (-455, 0), (-430, -46), (-360, -28), (-300, -16)], 1.6)   # tail fin
+    fin([(80, 18), (40, 30), (-40, 40), (-140, 38), (-230, 26), (-300, 14), (-300, 6), (-230, 14), (-140, 22), (-40, 22), (40, 16)], 1.2)   # ribbon fin along its back
+    fin([(-60, -18), (-140, -30), (-230, -24), (-300, -14), (-300, -6), (-230, -12), (-140, -18), (-60, -12)], 1.0)                         # and under its belly
     sphere(150, 0, 6, 1, "hunter_skin_mat", sides=12, scale=(55, 30, 22))                    # head
     rsoft(178, 0, -16, 70, 46, 10, "hunter_skin_mat", jitter=1, smooth=1, seed=4, tilt_y=-18)  # lower jaw, dropped open
     for k in range(18):                                                                       # needle teeth round the mouth
@@ -169,23 +420,47 @@ def hunter_parts():
         tube((tx, ty, -12), (tx + 2, ty, -12 + 8 + (k % 2) * 3), 0.8, "hunter_teeth_mat", sides=4)
     for sgn in (-1, 1):
         sphere(170, sgn * 22, 18, 3.5, "hunter_eye_mat", sides=8)                              # small dead eyes
-    pts = [(140, 0, 26), (160, 0, 70), (200, 0, 95), (240, 0, 90)]                             # the lure stalk
+    pts = [(140, 0, 26), (160, 0, 75), (205, 0, 104), (236, 0, 96)]                             # the lure stalk
     for a, b in zip(pts, pts[1:]):
         tube(a, b, 2.2, "hunter_skin_mat", sides=6)
-    sphere(246, 0, 86, 13, "hunter_lure_mat", sides=10)                                           # the red bulb
+    sphere(250, 0, 84, 21, "hunter_lure_mat", sides=12)                                           # the red bulb
 
 
 # ---------- the breather (a prop) ----------
 
 def breather_parts():
-    """The thing in the lake, asleep: a huge low back rising out of the silt (~30 x 18 m, 7 m high),
-    ribbed like a buried ribcage, with a tall stalk ending in a red bulb, the light the lanterns copy."""
-    rsoft(0, 0, 0, 3000, 1800, 1400, "breather_skin_mat", jitter=80, smooth=2, seed=9, div=(6, 4, 6))
-    for k in range(9):                                                                         # ribs over its back
-        x = -1100 + k * 275
-        for sgn in (-1, 1):
-            tube((x, 0, 640 - abs(x) * 0.12), (x + 60, sgn * 820, 80), 45 - abs(x) * 0.012, "breather_rib_mat", sides=8)
-    pts = [(900, 0, 560), (1150, 150, 1300), (1250, 120, 1900), (1150, 60, 2250)]               # the stalk
+    """The thing in the lake, asleep: a vast back (~28 x 17 m, 7 m high) rising out of the silt, armoured
+    in overlapping plates like a woodlouse, a ridge of spines down the middle, ribs arching down its
+    sides into the silt, gill slits along its flank, and its head buried at the +x end with a tall stalk
+    ending in a red bulb: the light the lanterns copy."""
+    rsoft(0, 0, 40, 2900, 1500, 900, "breather_skin_mat", jitter=40, smooth=2, seed=9, div=(6, 3, 4))   # the body under the plates
+    n = 13
+    for i in range(n):
+        t = i / (n - 1.0)                                    # tail (-x) to head (+x)
+        x = -1300 + t * 2450
+        prof = math.sin(math.pi * (0.08 + 0.84 * t)) ** 0.6
+        h, w = 160 + 560 * prof, 700 + 1000 * prof
+        zc = h * 0.42
+        rsoft(x, 0, zc, 300, w, h, "breather_plate_mat", jitter=14, smooth=2, seed=20 + i, tilt_x=9)        # a plate, overlapping the next
+        rsoft(x + 120, 0, zc + h * 0.47, 70, w * 0.82, 26, "breather_rib_mat", jitter=6, smooth=1, seed=40 + i, tilt_x=9)   # its rear lip
+        top = zc + h / 2
+        frustum(x + 30, 0, top - 40, top + 60 + 90 * prof, 30 + 10 * prof, 3, "breather_rib_mat", sides=6)  # spine
+        for sgn in (-1, 1):                                  # a rib arching down each side
+            a = (x, sgn * w * 0.28, top - 25)
+            b = (x + 25, sgn * w * 0.47, zc - 10)
+            c = (x + 45, sgn * w * 0.55, -90)
+            tube(a, b, 22 + 16 * prof, "breather_rib_mat", sides=8)
+            sphere(b[0], b[1], b[2], 22 + 16 * prof, "breather_rib_mat", sides=8)
+            tube(b, c, 18 + 12 * prof, "breather_rib_mat", sides=8)
+    rsoft(1330, 0, 120, 720, 1150, 520, "breather_skin_mat", jitter=30, smooth=2, seed=60, div=(4, 3, 4))   # the head, mostly buried
+    for sgn in (-1, 1):
+        rsoft(1450, sgn * 300, 340, 260, 180, 110, "breather_plate_mat", jitter=10, smooth=2, seed=61 + sgn)  # brow
+        rbevel(1500, sgn * 300, 300, 120, 10, 8, "breather_gill_mat", r=2, yaw=sgn * 12)                 # an eye, shut
+        for k in range(5):                                                                            # gill slits
+            gx = 760 + k * 85
+            rbevel(gx, sgn * 690, 240, 14, 30, 230, "breather_gill_mat", r=4, tilt_x=-12, yaw=sgn * 4)
+    pts = [(1420, 0, 330), (1320, 150, 1100), (1250, 120, 1800), (1150, 60, 2200)]          # the stalk
     for a, b in zip(pts, pts[1:]):
-        tube(a, b, 30, "breather_skin_mat", sides=8)
-    sphere(1130, 50, 2300, 120, "breather_lure_mat", sides=12)                                      # its red bulb
+        tube(a, b, 34, "breather_skin_mat", sides=10)
+        sphere(b[0], b[1], b[2], 34, "breather_skin_mat", sides=10)
+    sphere(1130, 50, 2300, 190, "breather_lure_mat", sides=16)                                      # its red bulb

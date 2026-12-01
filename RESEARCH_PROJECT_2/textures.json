@@ -63,6 +63,51 @@
     0.32
    ],
    "size": 120
+  },
+  "MI_PS2_coat_wool_mat": {
+   "texture": "fabric",
+   "tint": [
+    0.13,
+    0.1,
+    0.07
+   ],
+   "size": 40
+  },
+  "MI_PS2_coat_lining_mat": {
+   "texture": "fabric",
+   "tint": [
+    0.16,
+    0.05,
+    0.05
+   ],
+   "size": 25
+  },
+  "MI_PS2_case_alu_mat": {
+   "texture": "painted_metal",
+   "tint": [
+    0.3,
+    0.31,
+    0.3
+   ],
+   "size": 60
+  },
+  "MI_PS2_tripod_wood_mat": {
+   "texture": "painted_wood",
+   "tint": [
+    0.32,
+    0.22,
+    0.12
+   ],
+   "size": 60
+  },
+  "MI_PS2_breather_plate_mat": {
+   "texture": "rock",
+   "tint": [
+    0.12,
+    0.13,
+    0.11
+   ],
+   "size": 400
   }
  }
 }

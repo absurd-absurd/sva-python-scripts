@@ -140,7 +140,7 @@ def import_ch2_textures():
         lib.save_loaded_asset(tex, False)
 
 
-DARKER = {"rock_mat": 0.4, "bubble_mat": 0.45, "fish_body_mat": 0.6, "fish_fin_mat": 0.7}   # fish glowed white too     # bubbles: glowing orbs at full white with Chapter 1's bloom     # Chapter 1's rock texture tint read as pale foam under the green light
+DARKER = {"rock_mat": 0.4, "bubble_mat": 0.5, "fish_body_mat": 0.6, "fish_fin_mat": 0.7}   # fish glowed white too     # bubbles: glowing orbs at full white with Chapter 1's bloom     # Chapter 1's rock texture tint read as pale foam under the green light
 
 
 def darker(mats):
@@ -367,7 +367,13 @@ if (Orbit != 0.0) {
     float th = atan2(q.y, q.x);
     float rad = max(length(q), 1.0);
     q += (q / rad) * sin(th * rad / 2.4 - T * 9.0) * 0.9;
-    sway += float3(q - r.xy, sin(T * 0.4 + th * 2.0) * 25.0);
+    // Swim: a long body (the hunter) S-bends as it goes: a slow wave runs from its head (at angle
+    // SwimHead on the ring) back to the tail, bigger toward the tail, Swim cm side to side
+    if (Swim > 0.0) {
+        float sb = (SwimHead - th) * rad;
+        q += (q / rad) * sin(sb / 260.0 * 6.283 - T * 2.6) * Swim * saturate((sb - 60.0) / 450.0);
+    }
+    sway += float3(q - r.xy, sin(T * 0.4 + th * 2.0) * (Swim > 0.0 ? 8.0 : 25.0));
 }
 // Breath: the sleeping thing's back swells out along its normals and sinks back, slowly
 sway += Nrm * Breath * (0.5 + 0.5 * sin(T * 0.35));
@@ -376,18 +382,18 @@ sway += Nrm * Breath * (0.5 + 0.5 * sin(T * 0.35));
 # per Maya material: the M_Ch2_Sway numbers it gets (anything not given stays 0; RiseHeight 900).
 # Every part of one moving thing must get the same motion, or it comes apart.
 FISH = {"Orbit": 0.13}
-HUNTER = {"Orbit": 0.07}             # 9 m out: ~63 cm/s round its ring
+HUNTER = {"Orbit": 0.07, "Swim": 18.0, "SwimHead": 0.28}   # 9 m out: ~63 cm/s round its ring; head ~2.5 m ahead of the ring point
 BREATHER = {"Breath": 45.0}
 SWAY = {
-    "weed_mat": {"SwayAmp": 16.0, "SwayHeight": 160.0, "SwaySpeed": 0.9},
-    "weed_brown_mat": {"SwayAmp": 10.0, "SwayHeight": 120.0, "SwaySpeed": 1.1},
+    "weed_mat": {"SwayAmp": 12.0, "SwayHeight": 160.0, "SwaySpeed": 0.9},
+    "weed_brown_mat": {"SwayAmp": 8.0, "SwayHeight": 120.0, "SwaySpeed": 1.1},
     "rope_mat": {"Drift": 6.0},
     "specks_mat": {"Drift": 18.0},
     "bubble_mat": {"Rise": 38.0, "RiseHeight": 600.0},     # RiseHeight = make_lakebed BUBBLE_RISE
     "fish_body_mat": FISH, "fish_back_mat": FISH, "fish_fin_mat": FISH, "fish_eye_mat": FISH,
     "hunter_skin_mat": HUNTER, "hunter_belly_mat": HUNTER, "hunter_teeth_mat": HUNTER, "hunter_eye_mat": HUNTER,
     "hunter_lure_mat": dict(HUNTER, Glow=(25.0, 1.0, 0.3)),
-    "breather_skin_mat": BREATHER, "breather_rib_mat": BREATHER,
+    "breather_skin_mat": BREATHER, "breather_rib_mat": BREATHER, "breather_plate_mat": BREATHER, "breather_gill_mat": BREATHER,
     "breather_lure_mat": dict(BREATHER, Glow=(40.0, 1.5, 0.4)),
 }
 
@@ -410,7 +416,7 @@ def sway_material():
     new = {}
     for name, default in (("WP", None), ("Obj", None), ("T", None), ("SwayAmp", 0.0), ("SwayHeight", 100.0),
                           ("SwaySpeed", 1.0), ("Drift", 0.0), ("Rise", 0.0), ("RiseHeight", 900.0), ("Orbit", 0.0),
-                          ("Nrm", None), ("Breath", 0.0)):
+                          ("Nrm", None), ("Breath", 0.0), ("Swim", 0.0), ("SwimHead", 0.0)):
         ci = unreal.CustomInput()
         ci.set_editor_property("input_name", name)
         ins.append(ci)
@@ -418,7 +424,15 @@ def sway_material():
             new[name] = _params(m, [(name, default)], -1400, 600 + len(new) * 110)[name]
     node.set_editor_property("inputs", ins)
     new["WP"] = MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -1400, 300)
-    new["Obj"] = MEL.create_material_expression(m, unreal.MaterialExpressionObjectPositionWS, -1400, 400)
+    # Obj = the actor's own pivot (local 0,0,0 in world), NOT ObjectPositionWS: that is the middle of the
+    # mesh's bounds, which put every bubble stream 3-9 m up in the water and spun the hunter round its own
+    # middle instead of round its ring (2026-12-01)
+    zero = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -1600, 400)
+    zero.set_editor_property("constant", unreal.LinearColor(0, 0, 0, 0))
+    new["Obj"] = MEL.create_material_expression(m, unreal.MaterialExpressionTransformPosition, -1400, 400)
+    new["Obj"].set_editor_property("transform_source_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+    new["Obj"].set_editor_property("transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    MEL.connect_material_expressions(zero, "", new["Obj"], "")
     new["T"] = MEL.create_material_expression(m, unreal.MaterialExpressionTime, -1400, 500)
     new["Nrm"] = MEL.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -1400, 200)
     _wire(m, node, new)
@@ -436,7 +450,7 @@ def make_sway(mats, sway):
         if not mi or not isinstance(mi, unreal.MaterialInstanceConstant):
             continue
         mi.set_editor_property("parent", sway)
-        for p in ("SwayAmp", "SwayHeight", "SwaySpeed", "Drift", "Rise", "RiseHeight", "Orbit", "Breath"):
+        for p in ("SwayAmp", "SwayHeight", "SwaySpeed", "Drift", "Rise", "RiseHeight", "Orbit", "Breath", "Swim", "SwimHead"):
             MEL.set_material_instance_scalar_parameter_value(mi, p, float(spec.get(p, {"RiseHeight": 900.0, "SwayHeight": 100.0}.get(p, 0.0))))
         if "Glow" in spec:
             MEL.set_material_instance_vector_parameter_value(mi, "Glow", unreal.LinearColor(*spec["Glow"], 1))
@@ -619,6 +633,7 @@ def underwater_look(ps2_settings, data):
     ppv = actors.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     ppv.set_editor_property("unbound", True)
     s = look_settings(ps2_settings)
+    s.set_editor_property("auto_exposure_bias", 7.8)          # Chapter 1's 7.3: a little lighter down here (bloom is cut)
     s.set_editor_property("override_color_gain", True)
     s.set_editor_property("color_gain", unreal.Vector4(0.75, 1.0, 0.95, 1.0))
     s.set_editor_property("override_color_saturation", True)

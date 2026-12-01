@@ -46,7 +46,7 @@ BED_MATS = {
     # the ground (blended in Unreal: unreal/lakebed_level.py ground_material())
     "lb_ground_mat": (0.3, 0.28, 0.24),
     "fish_body_mat": (0.42, 0.42, 0.34), "fish_back_mat": (0.12, 0.14, 0.09), "fish_fin_mat": (0.3, 0.22, 0.12),
-    "fish_eye_mat": (0.02, 0.02, 0.02), "bubble_mat": (0.95, 1.0, 1.0), "lb_litter_mat": (0.2, 0.15, 0.1),
+    "fish_eye_mat": (0.02, 0.02, 0.02), "bubble_mat": (0.95, 1.0, 1.0), "seep_hole_mat": (0.015, 0.013, 0.01), "lb_litter_mat": (0.2, 0.15, 0.1),
 }
 rng = random.Random(2001)
 
@@ -220,6 +220,9 @@ def rubble():
     return n
 
 
+TREE_SEGS = []      # (ax, ay, bx, by, radius) of every sunken trunk: story set pieces keep clear of them
+
+
 def sunken_trees():
     """Whole dead trees that fell in long ago and sank: thick waterlogged trunks lying on the bed,
     a root plate at one end, broken branch stubs, half buried in the silt."""
@@ -235,6 +238,8 @@ def sunken_trees():
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, max(a[2], b[2], bed_z(x, y) + rad * 0.4))
         tube(a, mid, rad, "bark_dark_mat", sides=12)
         tube(mid, b, rad * 0.75, "bark_dark_mat", sides=12)
+        TREE_SEGS.append((a[0], a[1], mid[0], mid[1], rad * 3.4))         # (root plate and stubs reach out further)
+        TREE_SEGS.append((mid[0], mid[1], b[0], b[1], rad * 1.2 + 140))
         tube(b, (b[0] + dx * 0.12, b[1] + dy * 0.12, b[2] - 4), rad * 0.4, "bark_dark_mat", sides=8)   # snapped top
         ux, uy = -math.cos(yaw), -math.sin(yaw)               # root plate at the thick end
         for k in range(9):
@@ -307,7 +312,7 @@ def sunken_lanterns():
         red_lantern(x, y, z)
         frustum(x, y, z + 6, z + 20, 3.2, 3.2, "glow_lamp_red_mat", sides=10)    # the glow inside the red glass
         t = k / max(1, len(spots) - 1)
-        light("light_sunken_lantern_%d" % k, x, y, z + 30, [1.0, 0.06, 0.02], 25 + 55 * t, 700 + 500 * t)
+        light("light_sunken_lantern_%d" % k, x, y, z + 30, [1.0, 0.06, 0.02], 60 + 90 * t, 900 + 600 * t)
     return spots
 
 
@@ -491,17 +496,33 @@ BUBBLE_RISE = 600.0      # how high a stream's bubbles go before they start agai
 
 
 def bubble_stream(seed, count):
-    """A stream of gas bubbles from a seep in the silt: small round bubbles spread up a column
-    BUBBLE_RISE high. Unreal's M_Ch2_Sway (Rise) moves them all up and wraps them back to the
-    bottom, so the stream never ends; bigger bubbles are rarer."""
+    """A stream of gas from a seep in the silt, as it really looks: mostly tiny bubbles (a few mm)
+    let go in bursts of a few at a time with gaps between, the stream wandering side to side as it
+    climbs and spreading out higher up; now and then a bigger bubble, squashed flat like a cap.
+    At the bottom, the seep: a little pocked crater of darker mud. Unreal's M_Ch2_Sway (Rise) moves
+    the bubbles up BUBBLE_RISE and wraps them back to the bottom, so the stream never ends."""
     def build():
         r = random.Random(seed)
-        for k in range(count):
-            z = (k + r.uniform(0, 0.8)) * BUBBLE_RISE / count
-            rad = r.uniform(1.0, 2.0) if r.random() < 0.8 else r.uniform(2.0, 3.2)
-            spread = 2.0 + z * 0.012                     # the stream widens a little as it rises
-            sphere(r.uniform(-spread, spread), r.uniform(-spread, spread), z, rad, "bubble_mat",
-                   sides=6, scale=(1, 1, 0.8))
+        ph1, ph2 = r.uniform(0, 6.283), r.uniform(0, 6.283)
+        z, made = 4.0, 0
+        while made < count and z < BUBBLE_RISE - 10:
+            for _ in range(r.randint(2, 6)):                    # a burst
+                z += r.uniform(1.2, 4.0)
+                wob = 2.5 + z * 0.018
+                x = wob * math.sin(z * 0.043 + ph1) + r.uniform(-0.8, 0.8) * (1 + z * 0.006)
+                y = wob * math.cos(z * 0.029 + ph2) + r.uniform(-0.8, 0.8) * (1 + z * 0.006)
+                k = r.random()
+                if k < 0.75:
+                    sphere(x, y, z, r.uniform(0.6, 1.0), "bubble_mat", sides=6)
+                elif k < 0.95:
+                    sphere(x, y, z, r.uniform(1.1, 1.7), "bubble_mat", sides=8, scale=(1.1, 1.1, 0.8))
+                else:
+                    sphere(x, y, z, r.uniform(2.2, 3.0), "bubble_mat", sides=10, scale=(1.25, 1.25, 0.6))   # a big one, flattened
+                made += 1
+            z += r.uniform(10, 40)                              # the gap before the next burst
+        # the seep: a dark hole in the silt with a low soft rim of mud thrown up round it
+        disc(0, 0, 0.1, 3.2, 3.2, 0.3, "seep_hole_mat", sides=12)
+        flatten(ring(0, 0, 0.0, 5.0, 1.8, "mud_wet_mat", sides=14), 0.3, 0.0)
     return build
 
 
@@ -547,7 +568,7 @@ def fish_school(seed, n):
 
 def scatter_props():
     props = {
-        "lb_bubbles_A": bubble_stream(18, 220), "lb_bubbles_B": bubble_stream(19, 130),
+        "lb_bubbles_A": bubble_stream(18, 110), "lb_bubbles_B": bubble_stream(19, 70),
         "lb_milfoil_A": milfoil(11, 3, 50, 110), "lb_milfoil_B": milfoil(12, 5, 30, 70),
         "lb_tuft_A": tuft(13, 22, 8, 18), "lb_tuft_B": tuft(14, 30, 5, 12),
         "lb_litter_A": litter(15, 90), "lb_litter_B": litter(16, 140),
@@ -606,6 +627,10 @@ def export_scatter(sources):
     for net in cmds.listRelatives("scatter_grp1", children=True, fullPath=True, type="transform") or []:
         for c in cmds.listRelatives(net, children=True, fullPath=True, type="transform") or []:
             asset = cmds.getAttr(c + ".ue_asset") if cmds.attributeQuery("ue_asset", node=c, exists=True) else None
+            m_ = cmds.xform(c, q=True, matrix=True, worldSpace=True)
+            if asset and any(math.hypot(m_[12] - sx, m_[14] - sy) < r_ + 60 for sx, sy, r_ in SET_CLEAR):
+                cmds.delete(c)                                    # nothing grows through or lies on a clue
+                continue
             if asset:
                 copies.append({"asset": asset, "network": net.split("|")[-1],
                                "matrix": cmds.xform(c, q=True, matrix=True, worldSpace=True)})
