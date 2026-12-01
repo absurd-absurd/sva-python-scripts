@@ -20,8 +20,9 @@ CH2_MATS = {
     "case_alu_mat": (0.2, 0.21, 0.2), "case_foam_mat": (0.04, 0.04, 0.04), "case_rust_mat": (0.22, 0.12, 0.06),
     "seeglass_jar_mat": (0.3, 0.38, 0.32), "watch_steel_mat": (0.35, 0.35, 0.33), "watch_face_mat": (0.6, 0.58, 0.5),
     "watch_strap_mat": (0.1, 0.07, 0.05), "coat_wool_mat": (0.08, 0.06, 0.04), "coat_lining_mat": (0.1, 0.03, 0.03),
-    "figure_mat": (0.01, 0.01, 0.01), "hunter_skin_mat": (0.05, 0.06, 0.05), "hunter_belly_mat": (0.16, 0.15, 0.12),
-    "hunter_teeth_mat": (0.5, 0.48, 0.4), "hunter_eye_mat": (0.02, 0.02, 0.02), "hunter_lure_mat": (1.0, 0.06, 0.02),
+    "figure_mat": (0.01, 0.01, 0.01), "hunter_skin_mat": (0.045, 0.05, 0.045), "hunter_belly_mat": (0.13, 0.12, 0.1),
+    "hunter_teeth_mat": (0.62, 0.62, 0.56), "hunter_eye_mat": (0.42, 0.46, 0.44),
+    "hunter_mouth_mat": (0.02, 0.006, 0.006), "hunter_fin_mat": (0.035, 0.04, 0.035), "hunter_photo_mat": (0.6, 0.05, 0.03), "hunter_lure_mat": (1.0, 0.06, 0.02),
     "breather_lure_mat": (1.0, 0.06, 0.02),
     "breather_skin_mat": (0.06, 0.07, 0.06), "breather_rib_mat": (0.03, 0.035, 0.03),
     # second pass (2026-12-01): props built like the real thing
@@ -398,35 +399,140 @@ def fin(outline, thick, mat="hunter_skin_mat"):
     return keep(f, mat)
 
 
+def loft(x0, x1, rows, sides, section, mat, seed=0, belly=None):
+    """One smooth closed mesh along the hunter's length (x0 -> x1, Unreal x; y across, z up).
+    section(t, a) -> (y, z) for t 0..1 along it and a = the angle round it (0 = top). A little
+    random unevenness so it is not machine-perfect. belly(t, a) -> True: that face gets
+    hunter_belly_mat (the paler underside)."""
+    r = random.Random(seed)
+    c = cmds.polyCylinder(r=1, h=1, sx=sides, sy=rows, sz=0, ch=False)[0]
+    wob = [1.0 + r.uniform(-0.035, 0.035) for _ in range(rows + 1)]
+    pts = []
+    for vx, vy, vz in _verts(c):
+        t = vy + 0.5
+        k = math.hypot(vx, vz)
+        a = math.atan2(vx, vz)
+        y, z = section(t, a)
+        w = wob[min(rows, int(round(t * rows)))]
+        pts.append((x0 + (x1 - x0) * t, z * k * w, y * k * w))
+    _set_verts(c, pts)
+    cmds.polySoftEdge(c, angle=80, ch=False)
+    keep(c, mat)
+    if belly:
+        faces = []
+        for f in range(cmds.polyEvaluate(c, face=True)):
+            vs = [int(v) for v in cmds.polyInfo(f"{c}.f[{f}]", faceToVertex=True)[0].split()[2:]]
+            p = [pts[v] for v in vs]
+            cx = sum(q[0] for q in p) / len(p)
+            cy = sum(q[1] for q in p) / len(p)
+            cz = sum(q[2] for q in p) / len(p)
+            if belly((cx - x0) / (x1 - x0), math.atan2(cz, cy)):
+                faces.append(f"{c}.f[{f}]")
+        if faces:
+            cmds.sets(faces, edit=True, forceElement="hunter_belly_matSG")
+    return c
+
+
 def hunter_parts():
-    """The red-lure hunter: ~4.5 m eel-like body tapering to a fin, a broad head with an open jaw
-    full of needle teeth, a stalk over its head ending in a red glowing bulb (the light that
-    lures). Nose toward +x, centred near the origin."""
-    segs = 14
-    for i in range(segs):
-        t0, t1 = i / segs, (i + 1) / segs
-        x0, x1 = 120 - t0 * 450, 120 - t1 * 450
-        r0, r1 = 26 * (1 - t0 * 0.85), 26 * (1 - t1 * 0.85)
-        z0, z1 = 8 * math.sin(t0 * 6), 8 * math.sin(t1 * 6)
-        tube((x0, 0, z0), (x1, 0, z1), r0, "hunter_skin_mat", sides=10)
-        sphere(x1, 0, z1, r1 * 1.02, "hunter_skin_mat", sides=8)
-        tube((x0, 0, z0 - r0 * 0.55), (x1, 0, z1 - r1 * 0.55), r0 * 0.5, "hunter_belly_mat", sides=8)
-    fin([(-250, 0), (-300, 20), (-360, 34), (-430, 52), (-455, 0), (-430, -46), (-360, -28), (-300, -16)], 1.6)   # tail fin
-    fin([(80, 18), (40, 30), (-40, 40), (-140, 38), (-230, 26), (-300, 14), (-300, 6), (-230, 14), (-140, 22), (-40, 22), (40, 16)], 1.2)   # ribbon fin along its back
-    fin([(-60, -18), (-140, -30), (-230, -24), (-300, -14), (-300, -6), (-230, -12), (-140, -18), (-60, -12)], 1.0)                         # and under its belly
-    sphere(150, 0, 6, 1, "hunter_skin_mat", sides=12, scale=(55, 30, 22))                    # head
-    rsoft(178, 0, -16, 70, 46, 10, "hunter_skin_mat", jitter=1, smooth=1, seed=4, tilt_y=-18)  # lower jaw, dropped open
-    for k in range(18):                                                                       # needle teeth round the mouth
-        a = math.radians(-80 + k * 160 / 17)
-        tx, ty = 175 + math.cos(a) * 30, math.sin(a) * 26
-        tube((tx, ty, -6), (tx + 2, ty, -6 - 9 - (k % 3) * 3), 0.9, "hunter_teeth_mat", sides=4)
-        tube((tx, ty, -12), (tx + 2, ty, -12 + 8 + (k % 2) * 3), 0.8, "hunter_teeth_mat", sides=4)
-    for sgn in (-1, 1):
-        sphere(170, sgn * 22, 18, 3.5, "hunter_eye_mat", sides=8)                              # small dead eyes
-    pts = [(140, 0, 26), (160, 0, 75), (205, 0, 104), (236, 0, 96)]                             # the lure stalk
-    for a, b in zip(pts, pts[1:]):
-        tube(a, b, 2.2, "hunter_skin_mat", sides=6)
-    sphere(250, 0, 84, 21, "hunter_lure_mat", sides=12)                                           # the red bulb
+    """The red-lure hunter, built like a real deep-sea predator (a dragonfish / anglerfish made
+    eel-long, ~4.6 m): one smooth body, flattened side to side, thickest behind the head and
+    tapering to a thin tail with ribbon fins above and below; a heavy skull with milky dead eyes in
+    sockets and gill slits behind; the lower jaw hanging open on its hinge, both jaws lined with
+    glassy fangs of different lengths (the longest at the front); a dark throat; small side fins;
+    two rows of faint red light-dots along the belly; and growing from the top of the skull a thin
+    whip of a stalk arching forward over the mouth to the glowing red lure, trailing threads.
+    Nose toward +x, as before (snout ~x 215, lure ~x 262)."""
+    SNOUT, GILL, TAIL = 215.0, 105.0, -450.0
+
+    def body(t, a):                     # gill to tail tip: half-height rz, half-width ry (taller than wide)
+        rz = 30.0 * (1 - t) ** 0.55 * (0.92 + 0.08 * math.cos(t * 9)) + 2.0
+        ry = rz * (0.72 - 0.25 * t)
+        z = 3.0 * math.sin(t * 5.0)                                     # a slight sag in the spine
+        return ry * math.sin(a), z + rz * math.cos(a)
+    loft(GILL + 25, TAIL, 40, 18, body, "hunter_skin_mat", seed=31,
+         belly=lambda t, a: abs(a) > 2.0 and t < 0.93)
+
+    def skull_r(x):
+        u = (SNOUT - x) / (SNOUT - GILL + 10)
+        return 4 + 26 * min(1.0, u / 0.75) ** 0.7
+
+    def skull(t, a):                    # snout to past the gill: round on top, flat underneath (the roof of the mouth)
+        x = SNOUT + (GILL - 10 - SNOUT) * t
+        rz = skull_r(x)
+        y, z = rz * 0.95 * math.sin(a), rz * math.cos(a)
+        if z < 0:
+            z *= 0.18
+        return y, z + 4.0 * t
+    loft(SNOUT, GILL - 10, 16, 18, skull, "hunter_skin_mat", seed=32)
+    def throat(t, a):                   # the dark inside of the mouth: tapers with the skull, stays inside it
+        x = SNOUT - 12 + (GILL - (SNOUT - 12)) * t
+        rz = skull_r(x)
+        return rz * 0.95 * 0.7 * math.sin(a), -1.0 + rz * 0.22 * math.cos(a)
+    loft(SNOUT - 12, GILL, 10, 12, throat, "hunter_mouth_mat", seed=35)
+
+    r = random.Random(33)
+    for side in (-1, 1):                # upper fangs along the jaw edge, hanging; longest at the front
+        for k in range(11):
+            x = SNOUT - 8 - k * 8.5
+            ry = skull_r(x) * 0.95 * 0.86
+            L = (16 if k < 2 else 9 if k < 5 else 5) * r.uniform(0.75, 1.15)
+            frustum(x, side * ry, -L - 1, -1, 0.15, 1.1 + L * 0.04, "hunter_teeth_mat", sides=5)
+
+    # the lower jaw: built shut under the skull, then dropped open 30 degrees on its hinge
+    before = len(PARTS)
+
+    def jaw_r(x):
+        u = (SNOUT - 4 - x) / (SNOUT - GILL - 19)
+        return 3 + 15 * min(1.0, u / 0.8) ** 0.8, (4 + 24 * min(1.0, u / 0.8) ** 0.7) * 0.9
+
+    def jaw(t, a):
+        x = SNOUT - 4 + (GILL + 15 - (SNOUT - 4)) * t
+        rz, ry = jaw_r(x)
+        y, z = ry * math.sin(a), rz * math.cos(a)
+        if z > 0:
+            z *= 0.15                                                   # its flat top: the floor of the mouth
+        return y, z - 2.5
+    loft(SNOUT - 4, GILL + 15, 14, 16, jaw, "hunter_skin_mat", seed=34, belly=lambda t, a: abs(a) > 2.2)
+    for side in (-1, 1):
+        for k in range(10):
+            x = SNOUT - 12 - k * 8.5
+            ry = jaw_r(x)[1] * 0.8
+            L = (13 if k < 2 else 7 if k < 5 else 4) * r.uniform(0.75, 1.15)
+            frustum(x, side * ry, -2, L - 2, 1.0 + L * 0.04, 0.15, "hunter_teeth_mat", sides=5)
+    for p in PARTS[before:]:
+        cmds.rotate(0, 0, -30, p, pivot=(GILL + 18, -3, 0), relative=True)
+
+    for side in (-1, 1):                # milky dead eyes sunk in sockets, gill slits, side fins
+        sphere(182, side * 19.5, 12, 6.0, "hunter_skin_mat", sides=10, scale=(1.2, 0.6, 1.0))
+        sphere(183, side * 21.5, 12.5, 4.4, "hunter_eye_mat", sides=12)
+        for k in range(4):
+            rbevel(GILL + 8 - k * 7, side * 22.5, 4, 2.2, 1.2, 30 - k * 3, "hunter_mouth_mat", r=0.5,
+                   yaw=side * 8, tilt_x=-10)
+        f = fin([(0, 0), (-10, 14), (-34, 20), (-40, 6), (-30, -2)], 0.8, "hunter_fin_mat")
+        cmds.rotate(side * 75, 0, 0, f, pivot=(0, 0, 0), relative=True)
+        cmds.move(GILL - 12, -12, side * 19, f, relative=True)
+    for side in (-1, 1):                # two rows of faint red light-dots along the belly
+        for k in range(16):
+            t = 0.03 + k * 0.045
+            x = GILL + 25 + (TAIL - GILL - 25) * t
+            rz = 30.0 * (1 - t) ** 0.55 + 2.0
+            ry = rz * (0.72 - 0.25 * t)
+            sphere(x, side * ry * 0.62, 3.0 * math.sin(t * 5.0) - rz * 0.78, 1.1, "hunter_photo_mat", sides=6)
+    # ribbon fins above and below the back half, and the tail fin
+    fin([(60, 24), (20, 36), (-60, 44), (-160, 40), (-250, 28), (-320, 16), (-440, 6), (-440, 2), (-320, 8), (-250, 18),
+         (-160, 26), (-60, 28), (20, 24)], 1.0, "hunter_fin_mat")
+    fin([(-80, -18), (-160, -30), (-250, -24), (-330, -14), (-440, -5), (-440, -1), (-330, -8), (-250, -14), (-160, -18), (-80, -12)],
+        0.9, "hunter_fin_mat")
+    fin([(-400, 0), (-430, 18), (-470, 30), (-490, 10), (-490, -10), (-470, -26), (-430, -15)], 1.2, "hunter_fin_mat")
+    # the lure: a thin whip from the top of the skull, arching forward over the mouth
+    pts = [(165, 0, 26), (175, 0, 60), (195, 0, 90), (222, 0, 104), (248, 0, 100), (260, 0, 92)]
+    for k, (a, b) in enumerate(zip(pts, pts[1:])):
+        tube(a, b, 2.4 - k * 0.3, "hunter_skin_mat", sides=8)
+        if k < len(pts) - 2:
+            sphere(b[0], b[1], b[2], 2.4 - (k + 1) * 0.3, "hunter_skin_mat", sides=8)
+    sphere(262, 0, 84, 21, "hunter_lure_mat", sides=14, scale=(1.0, 1.0, 1.15))                     # the glowing bulb
+    for dy, L in ((-6, 30), (2, 42), (7, 26)):                                                      # threads trailing under it
+        tube((262 + dy * 0.5, dy, 64), (262 + dy, dy * 1.6, 64 - L), 0.45, "hunter_skin_mat", sides=4)
 
 
 # ---------- the breather (a prop) ----------

@@ -392,6 +392,7 @@ SWAY = {
     "bubble_mat": {"Rise": 38.0, "RiseHeight": 600.0},     # RiseHeight = make_lakebed BUBBLE_RISE
     "fish_body_mat": FISH, "fish_back_mat": FISH, "fish_fin_mat": FISH, "fish_eye_mat": FISH,
     "hunter_skin_mat": HUNTER, "hunter_belly_mat": HUNTER, "hunter_teeth_mat": HUNTER, "hunter_eye_mat": HUNTER,
+    "hunter_mouth_mat": HUNTER, "hunter_fin_mat": HUNTER, "hunter_photo_mat": dict(HUNTER, Glow=(2.5, 0.15, 0.05)),
     "hunter_lure_mat": dict(HUNTER, Glow=(25.0, 1.0, 0.3)),
     "breather_skin_mat": BREATHER, "breather_rib_mat": BREATHER, "breather_plate_mat": BREATHER, "breather_gill_mat": BREATHER,
     "breather_lure_mat": dict(BREATHER, Glow=(40.0, 1.5, 0.4)),

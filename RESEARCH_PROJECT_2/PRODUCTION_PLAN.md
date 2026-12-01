@@ -14,6 +14,7 @@ Status: **Done** = built and checked in the game · **Review** = built, waiting 
 | Bubbles redone: seep crater, bursts of tiny bubbles, a few big flat ones | Maya / Unreal | Should | Review (Dec 1) |
 | Fish schools milling in rings | Maya / Unreal | Must | Done |
 | Hunter model (eel body, jaw, lure stalk) | Maya | Must | Done |
+| Hunter made realistic: one smooth eel body, heavy skull, open hinged jaw with fangs, milky eyes, gills, fins, glowing belly dots, whip lure | Maya | Should | Review (Dec 1) |
 | Breather model rebuilt: plates, spines, ribs, buried head, gills | Maya | Must | Review (Dec 1) |
 
 ## Milestone 2: December 8 (creatures move, hunter AI, clue trail)

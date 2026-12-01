@@ -108,6 +108,24 @@
     0.11
    ],
    "size": 400
+  },
+  "MI_PS2_hunter_skin_mat": {
+   "texture": "concrete",
+   "tint": [
+    0.09,
+    0.1,
+    0.09
+   ],
+   "size": 60
+  },
+  "MI_PS2_hunter_belly_mat": {
+   "texture": "plaster",
+   "tint": [
+    0.11,
+    0.105,
+    0.09
+   ],
+   "size": 50
   }
  }
 }
