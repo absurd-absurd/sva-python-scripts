@@ -393,9 +393,9 @@ SWAY = {
     "fish_body_mat": FISH, "fish_back_mat": FISH, "fish_fin_mat": FISH, "fish_eye_mat": FISH,
     "hunter_skin_mat": HUNTER, "hunter_belly_mat": HUNTER, "hunter_teeth_mat": HUNTER, "hunter_eye_mat": HUNTER,
     "hunter_mouth_mat": HUNTER, "hunter_fin_mat": HUNTER, "hunter_photo_mat": dict(HUNTER, Glow=(2.5, 0.15, 0.05)),
-    "hunter_lure_mat": dict(HUNTER, Glow=(25.0, 1.0, 0.3)),
+    "hunter_lure_mat": dict(HUNTER, Glow=(6.0, 0.25, 0.06)),    # M_Ch2_Bulb; higher blows out to pink-white
     "breather_skin_mat": BREATHER, "breather_rib_mat": BREATHER, "breather_plate_mat": BREATHER, "breather_gill_mat": BREATHER,
-    "breather_lure_mat": dict(BREATHER, Glow=(40.0, 1.5, 0.4)),
+    "breather_lure_mat": dict(BREATHER, Glow=(8.0, 0.3, 0.08)),
 }
 
 
@@ -444,13 +444,58 @@ def sway_material():
     return m
 
 
-def make_sway(mats, sway):
-    """Re-parent the moving things' material instances onto M_Ch2_Sway with their numbers."""
+def bulb_material():
+    """M_Ch2_Bulb: the lure bulbs (hunter, breather) and the hunter's belly lights. Unlit: they ARE
+    the light, so Glow goes straight to Emissive. M_Ch2_Sway can't do this: anything copied from
+    Chapter 1's M_PS2_Surface renders no Emissive at all (found 2026-12-08: even a constant 5000
+    came out black), so this one is built fresh. It moves with the same SWAY_HLSL as its creature.
+    ONE HAND STEP after it is first made (Unreal's Python can't connect World Position Offset):
+    open M_Ch2_Bulb, drag the Custom node's output into World Position Offset, Save. It is then
+    never rebuilt, so the wire stays."""
+    path = f"{CH2}/Materials/M_Ch2_Bulb"
+    if lib.does_asset_exist(path):
+        return unreal.load_asset(path)
+    m = tools.create_asset("M_Ch2_Bulb", path.rsplit("/", 1)[0], unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    glow = _params(m, [("Glow", (1.0, 0.05, 0.02))], -600, -200)["Glow"]
+    MEL.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    node = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -500, 300)
+    node.set_editor_property("code", SWAY_HLSL + "return sway;")
+    node.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    ins, new = [], {}
+    for name, default in (("WP", None), ("Obj", None), ("T", None), ("SwayAmp", 0.0), ("SwayHeight", 100.0),
+                          ("SwaySpeed", 1.0), ("Drift", 0.0), ("Rise", 0.0), ("RiseHeight", 900.0), ("Orbit", 0.0),
+                          ("Nrm", None), ("Breath", 0.0), ("Swim", 0.0), ("SwimHead", 0.0)):
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", name)
+        ins.append(ci)
+        if default is not None:
+            new[name] = _params(m, [(name, default)], -1100, 100 + len(new) * 110)[name]
+    node.set_editor_property("inputs", ins)
+    new["WP"] = MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -1100, -200)
+    zero = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -1300, -100)
+    zero.set_editor_property("constant", unreal.LinearColor(0, 0, 0, 0))
+    new["Obj"] = MEL.create_material_expression(m, unreal.MaterialExpressionTransformPosition, -1100, -100)   # actor pivot, as in M_Ch2_Sway
+    new["Obj"].set_editor_property("transform_source_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+    new["Obj"].set_editor_property("transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    MEL.connect_material_expressions(zero, "", new["Obj"], "")
+    new["T"] = MEL.create_material_expression(m, unreal.MaterialExpressionTime, -1100, -300)
+    new["Nrm"] = MEL.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -1100, -400)
+    _wire(m, node, new)
+    MEL.recompile_material(m)
+    lib.save_loaded_asset(m, False)
+    unreal.log_warning("M_Ch2_Bulb is new: open it and drag the Custom node into World Position Offset, then Save")
+    return m
+
+
+def make_sway(mats, sway, bulb=None):
+    """Re-parent the moving things' material instances onto M_Ch2_Sway with their numbers
+    (the glowing ones onto M_Ch2_Bulb, when given)."""
     for name, spec in SWAY.items():
         mi = mats.get(name)
         if not mi or not isinstance(mi, unreal.MaterialInstanceConstant):
             continue
-        mi.set_editor_property("parent", sway)
+        mi.set_editor_property("parent", bulb if (bulb and "Glow" in spec) else sway)
         for p in ("SwayAmp", "SwayHeight", "SwaySpeed", "Drift", "Rise", "RiseHeight", "Orbit", "Breath", "Swim", "SwimHead"):
             MEL.set_material_instance_scalar_parameter_value(mi, p, float(spec.get(p, {"RiseHeight": 900.0, "SwayHeight": 100.0}.get(p, 0.0))))
         if "Glow" in spec:
@@ -508,7 +553,7 @@ def place_story(data):
             no_collision(a.static_mesh_component)
     if "breather" in data:                         # its bulb lights the basin red
         x, y, z = data["breather"]
-        l = tagged(actors.spawn_actor_from_class(unreal.PointLight, unreal.Vector(x + 1130, y + 50, z + 2300)), "Breather_Light", "Story")
+        l = tagged(actors.spawn_actor_from_class(unreal.PointLight, unreal.Vector(x + 1180, y + 55, z + 1045)), "Breather_Light", "Story")   # = the bulb in ch2_props.breather_parts
         c = l.point_light_component
         c.set_intensity(400.0)
         c.set_light_color(unreal.LinearColor(1.0, 0.05, 0.02, 1))
@@ -665,7 +710,7 @@ def main():
     darker(mats)
     mats["lb_ground_mat"] = ground_material(json.load(open(f"{RP2}/textures.json"))["ground"])
     sway = sway_material()
-    make_sway(mats, sway)              # specks_mat, rope_mat (and the plants, in place_scatter)
+    make_sway(mats, sway, bulb_material())   # specks_mat, rope_mat, lure bulbs (and the plants, in place_scatter)
     mats["shaft_mat"] = shaft_material()
     mats["under_surface_mat"] = surface_material()
     place_set(data, mats)

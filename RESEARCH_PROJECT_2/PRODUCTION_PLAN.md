@@ -23,7 +23,7 @@ Status: **Done** = built and checked in the game · **Review** = built, waiting 
 | Hunter swims (S-wave down its body as it circles) | Unreal | Must | Review (Dec 1) |
 | Hunter catches you, back to the checkpoint | Unreal HUD | Must | Done |
 | Hunter "light notices you" warning before the catch | Unreal HUD | Must | Review (Dec 1) |
-| Bigger lure bulbs (hunter, breather), brighter sunken lanterns | Maya / Unreal | Should | Review (Dec 1) |
+| Bigger lure bulbs (hunter, breather), brighter sunken lanterns | Maya / Unreal | Should | Review (Dec 1); Dec 8: bulbs now really glow (new M_Ch2_Bulb), breather bulb lowered to ~8 m + smaller |
 | Clue props rebuilt for realism: handbag (glasses, key tag), 1974 case + tripod + jars, watch on a split stone, Mom's coat | Maya | Must | Review (Dec 1) |
 | Scatter and sunken trees kept clear of the clue props | Maya | Must | Done |
 | Red-lit figure that fades as you get near | Unreal | Must | Done |

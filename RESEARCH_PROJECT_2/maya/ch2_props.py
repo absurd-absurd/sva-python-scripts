@@ -568,8 +568,10 @@ def breather_parts():
         for k in range(5):                                                                            # gill slits
             gx = 760 + k * 85
             rbevel(gx, sgn * 690, 240, 14, 30, 230, "breather_gill_mat", r=4, tilt_x=-12, yaw=sgn * 4)
-    pts = [(1420, 0, 330), (1320, 150, 1100), (1250, 120, 1800), (1150, 60, 2200)]          # the stalk
+    # the stalk: the bulb hangs ~8 m over the lakebed (the prop sits 3 m into the silt), low enough to
+    # glow through the murk as you walk up (at 20 m the fog hid it: 2026-12-08)
+    pts = [(1420, 0, 330), (1360, 130, 640), (1290, 110, 880), (1190, 60, 990)]
     for a, b in zip(pts, pts[1:]):
         tube(a, b, 34, "breather_skin_mat", sides=10)
         sphere(b[0], b[1], b[2], 34, "breather_skin_mat", sides=10)
-    sphere(1130, 50, 2300, 190, "breather_lure_mat", sides=16)                                      # its red bulb
+    sphere(1180, 55, 1045, 70, "breather_lure_mat", sides=14)                                       # its red bulb (r190 looked way too big)
