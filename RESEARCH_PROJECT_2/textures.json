@@ -109,6 +109,33 @@
    ],
    "size": 400
   },
+  "MI_PS2_breather_skin_mat": {
+   "texture": "rock",
+   "tint": [
+    0.075,
+    0.085,
+    0.07
+   ],
+   "size": 160
+  },
+  "MI_PS2_breather_rib_mat": {
+   "texture": "rock",
+   "tint": [
+    0.06,
+    0.068,
+    0.056
+   ],
+   "size": 70
+  },
+  "MI_PS2_breather_gill_mat": {
+   "texture": "concrete",
+   "tint": [
+    0.03,
+    0.022,
+    0.022
+   ],
+   "size": 40
+  },
   "MI_PS2_hunter_skin_mat": {
    "texture": "concrete",
    "tint": [
