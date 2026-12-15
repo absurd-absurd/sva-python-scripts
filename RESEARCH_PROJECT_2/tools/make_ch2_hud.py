@@ -9,7 +9,8 @@ screen, the opening, pause, the ending) with Chapter 2's numbers and words swapp
     poster (T_Ch2_Card, unreal/ch2_ui.py) instead of the postcard
   - the title camera pushes north up the lakebed from under the dock
   - the ending: "That's not her handwriting." -> "Eleven months later." -> the final shot (BP_FinalShot
-    placed in the Lakebed showing the i miss you bug postcard) -> back to the Lakebed title screen
+    placed in the Lakebed showing the i miss you bug postcard) -> back to the main title (Chapter 1's)
+  - the title menu offers "1  CHAPTER 1" instead of Chapter 1's "2  CHAPTER 2"
 """
 import io
 import json
@@ -30,7 +31,9 @@ SWAPS = [
     ('POSTCARD_TEX = "/Game/Horror/UI/T_Paper_Postcard.T_Paper_Postcard"', 'POSTCARD_TEX = "/Game/Chapter2/UI/T_Ch2_Card.T_Ch2_Card"'),
     ('END_LINE = "this isn\'t Cas."', "END_LINE = " + repr(TEXT["ending_last_line"])),
     ('draw("One year later.",', "draw(" + repr(TEXT["ending_card"]) + ","),
-    ('LEVEL_NAME = "MotelLake"', 'LEVEL_NAME = "Lakebed"'),
+    # one game (2026-12-14): Chapter 2's ending goes back to the main title (Chapter 1's), and its title menu has Chapter 1
+    ('LEVEL_NAME = "Lakebed"', 'LEVEL_NAME = "MotelLake"'),
+    ('CHAPTER_KEY, CHAPTER_ITEM, OTHER_LEVEL = "2", "C H A P T E R   2", "Lakebed"', 'CHAPTER_KEY, CHAPTER_ITEM, OTHER_LEVEL = "1", "C H A P T E R   1", "MotelLake"'),
     ("PUSH_FROM, PUSH_SPEED, PUSH_MAX = (1500.0, 14150.0, 260.0), 6.5, 800.0",
      "PUSH_FROM, PUSH_SPEED, PUSH_MAX = ({:.1f}, {:.1f}, {:.1f}), 5.0, 700.0".format(START[0], START[1] - 500, START[2] + 60)),
     # Chapter 2's opening is a paragraph longer than Chapter 1's: the poster card sat on top of its last line

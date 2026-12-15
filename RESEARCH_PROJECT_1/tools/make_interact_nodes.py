@@ -90,7 +90,10 @@ END_T_LINE, END_T_BLACK = 0.6, 3.4                  # her line shows, then cut t
 END_T_YEAR, END_T_YEAR_OUT = 4.4, 7.6               # "One year later." fades in / is gone
 END_T_SHOT, END_SHOT_FADE = 8.2, 2.0                 # the final shot, fading up from black
 END_T_OUT, END_T_QUIT = 17.0, 20.0                   # cut to black, then quit
-LEVEL_NAME = "MotelLake"                             # the ending reloads it -> the title screen
+LEVEL_NAME = "Lakebed"                               # after the ending: on into Chapter 2 (RESEARCH_PROJECT_2), its title screen
+# both chapters are one game (2026-12-14): the title menu has the other chapter on CHAPTER_KEY (IA_Chapter, keys 1 and 2,
+# RESEARCH_PROJECT_2/unreal/join_chapters.py) -> OTHER_LEVEL; Chapter 2's HUD swaps these for Chapter 1's
+CHAPTER_KEY, CHAPTER_ITEM, OTHER_LEVEL = "2", "C H A P T E R   2", "Lakebed"
 END_WARP = 2.0                                       # the warp (and the rattle with it): this long, right before the cut (user 2026-11-22: 1 s -> 2 s)
 FINAL_CLASS = "/Game/Horror/Interact/BP_FinalShot.BP_FinalShot_C"
 # the title screen (2026-11-17): BP_TitleShot's camera on the foggy lake, the MARROW lettering (T_Title,
@@ -111,7 +114,7 @@ def _menu_width(text, scale):
     return ImageFont.truetype(font_path("GOTHIC.TTF"), int(40 * 96 / 72)).getlength(text) * TEXT_SCALE * scale
 
 
-MENU = [("E", "S T A R T"), ("C", "C O N T R O L S"), ("Q", "Q U I T")]
+MENU = [("E", "S T A R T"), (CHAPTER_KEY, CHAPTER_ITEM), ("C", "C O N T R O L S"), ("Q", "Q U I T")]
 MENU_SCALE = 1.05
 # the controls page (2026-11-17 second pass): two groups, each key drawn as a keycap
 CONTROLS_MOVE = [(["W", "A", "S", "D"], "Walk"), (["Mouse"], "Look"), (["Shift"], "Run"), (["Space"], "Jump")]
@@ -1306,8 +1309,11 @@ def hud_graph():
     a = g.set("MenuHover", "string", "", is_c).then
     g.set("ControlsOpen", "bool", g.not_(g.get("ControlsOpen", "bool")), a)
     is_q, not_q = g.branch(which("Q"), not_c)
-    is_r, _ = g.branch(which("P_RESUME"), not_q)
+    is_r, not_r = g.branch(which("P_RESUME"), not_q)
     resume(is_r)
+    # the other chapter (title screen only)
+    is_ch, _ = g.branch(g.pure(MATH, "BooleanAND", [("A", "bool", which(CHAPTER_KEY)), ("B", "bool", g.get("Title", "bool"))], ty="bool"), not_r)
+    g.call(STATICS, "OpenLevel", is_ch, [("LevelName", "name", OTHER_LEVEL), ("bAbsolute", "bool", True), ("Options", "string", "")])
     g.call(SYS, "QuitGame", is_q, [("SpecificPlayer", "pc", g.pure(HUD, "GetOwningPlayerController", ty="pc"))])
 
     # ---- C: the controls page (title screen) ----
@@ -1322,6 +1328,13 @@ def hud_graph():
                                                                                               ("B", "bool", g.get("Paused", "bool"))], ty="bool")),
                                                     ("B", "bool", g.not_(g.get("ControlsOpen", "bool")))], ty="bool"), qkey)
     g.call(SYS, "QuitGame", q_yes, [("SpecificPlayer", "pc", g.pure(HUD, "GetOwningPlayerController", ty="pc"))])
+
+    # ---- 1 / 2: the other chapter (title screen) ----
+    g.row(0, 13800)
+    chkey = g.input_event("IA_Chapter")
+    ch_yes, _ = g.branch(g.pure(MATH, "BooleanAND", [("A", "bool", g.get("Title", "bool")),
+                                                     ("B", "bool", g.not_(g.get("ControlsOpen", "bool")))], ty="bool"), chkey)
+    g.call(STATICS, "OpenLevel", ch_yes, [("LevelName", "name", OTHER_LEVEL), ("bAbsolute", "bool", True), ("Options", "string", "")])
 
     # ---- Esc / P: pause ----
     g.row(0, 15600)
