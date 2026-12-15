@@ -91,7 +91,10 @@ creature modeled, rigged and animated in Maya, downloaded fish restyled to the P
   "weird white spots". Each one turned into a specific fix (see the bug log in the plan).
 
 ## What doesn't work yet
-- The hunter keeps to its circle: it sees you, but it doesn't turn and come after you.
+- **The hunter doesn't really hunt.** It never chases you: it swims the same circle whatever you do. Its light can
+  find you and catch you, but it doesn't turn toward you, follow you, or search for you once you hide, so in play
+  it reads more as an obstacle to time your way past than a predator. Making it hunt (leave its circle, follow
+  where it last saw you, give up and go back) is the first thing on the list below.
 - Weeds count as cover for the hunter's light, like rocks (it's a line test, and the weeds have collision).
 - The thing in the basin has no bones, only the material breathing.
 - After joining the chapters I tested the menu keys both ways in the editor; the endings use the same
