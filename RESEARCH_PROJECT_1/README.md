@@ -19,6 +19,11 @@ fixes for common problems.
 
 You need a DirectX 12 graphics card, about 1 GB of free space, and 8 GB of memory or more.
 
+**Newer build, both chapters in one game (December 14, 2026):**
+[MARROW_2026-12-14.zip](https://github.com/absurd-absurd/sva-python-scripts/releases/tag/marrow-2026-12-14). Chapter 1's
+ending goes on into Chapter 2 (Research Project 2, [RESEARCH_PROJECT_2](../RESEARCH_PROJECT_2/README.md)), and
+**2** on the title screen jumps straight to it.
+
 ## Gameplay video
 
 Watch a playthrough of MARROW on YouTube: **[MARROW gameplay](https://youtu.be/lb3NeSzsPp0)**
@@ -29,7 +34,75 @@ Watch a playthrough of MARROW on YouTube: **[MARROW gameplay](https://youtu.be/l
 
 The production plan (schedule, what got done, open bugs) is in [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md).
 The game was built in Unreal Engine 5.5 from Python scripts (Maya and Unreal) in this folder.
-The rest of this page is the original proposal.
+The rest of this page is what I made, how it changed from the proposal and why, what I learned, what doesn't
+work yet and what I'd do next, then the original proposal.
+
+## What I made
+
+A finished, packaged PS2-style horror game. You arrive at the Marrow Falls Motel at night looking for Cas, a year
+after she went missing. You search Room 104, the office and the other rooms, then go out the back gate, through the
+woods past a hunter's shack, a rusted car and a lookout tower you can climb, to the lake with its boathouse, cabins
+and dock. The clue trail is Cas's pages, keys and notes. Some of the pages are in the wrong hand: the lake writing
+as her. The picture warps more and more as you go, the rattle follows you, and the ending is on the dock:
+"this isn't Cas.", then one year later.
+Almost everything is built by Python: the motel, the woods (with my midterm scatter tool), the lake and every
+structure in Maya; the level, materials, textures, lights and sound placement in Unreal; even the HUD's Blueprint
+graph (E to read, the reading screen, the flashlight, title, opening, pause, ending), which a script writes as
+nodes that I paste into the Blueprint.
+
+## How it changed from the proposal, and why
+
+- **The look went from PS1 to PS2.** My first post-process was 240 rows with heavy colour banding. When I
+  compared it with my references (Silent Hill 2's fog) it looked a console generation too old, so I raised it
+  to 448 rows, softened the dither and added real (small, blurry) textures from ambientCG.
+- **"Almost night" instead of full dark or day.** My first night was too dark to see anything I'd built, and a
+  foggy day test didn't feel right, so it's dusk-blue fog with a flashlight and pools of red light. Red light became the game's theme
+  (the neon sign, lanterns, the dock light), which led straight into Chapter 2's red lures.
+- **The story was locked before the clues were written.** The proposal had keys, pages, newspapers and photos.
+  Once I wrote the story (STORY.md), the clues became mostly Cas's handwriting, and the twist is pages in the
+  wrong hand. Everything is read on paper: no voice-over, and in the end I switched the journal (Tab) off:
+  the pages themselves were enough.
+- **The rattle is placed, not driven by standing still.** The proposal had it come closer when you linger.
+  I made it come at random intervals through the woods, after each wrong-hand page and as a growing loop on the
+  dock. That's easier to pace, and every rattle means something.
+- **The ending wasn't decided in the proposal.** It became the last page by the red lantern at the end of the
+  dock, Cas's boots by the water, "this isn't Cas.", and one year later Bug's own MISSING poster on the payphone.
+- **More than the smallest version:** all four structures from the proposal (shack, car, tower, boathouse) plus
+  three cabins, six motel rooms each with its own story, the office, birds and bugs. Cut for time: the twig
+  figures along the trail, a covered bridge, and a settings menu.
+
+## What I learned
+
+- **Scripting Unreal from outside.** Sending Python to the running editor (remote execution) to build the whole
+  level, and rebuilding it from scratch whenever something changed instead of fixing things by hand.
+- **Maya to Unreal for real:** Maya's y-up becomes Unreal's z-up (x, y, z -> x, z, y), checked against a baked mesh
+  to 0.001 cm, so the scatter tool's woods land in exactly the right places.
+- **Writing shaders as code.** The PS2 screen (low resolution, colour levels, ordered dither, grain) and the
+  vertex wobble are HLSL in material Custom nodes. Where Unreal's Python can't reach (it can't wire World Position
+  Offset), I wired one connection by hand and scripted the rest.
+- **Blueprints from Python.** Writing the HUD's whole event graph (thousands of nodes) as paste text from a
+  generator, and checking it (an output wired twice silently ran the last good version).
+- **Fear from sound and light:** footsteps per surface, the dock going silent but for the rattle, the
+  flashlight flickering and dimming, the screen warp building up toward the end.
+- **Play-testing:** each round of feedback ("too dark", "blocky and ugly sign", "the forest is still alive",
+  "clicking the letters does nothing") became a specific fix, tracked in the production plan's bug log.
+- **Packaging:** a Shipping .exe, a release on GitHub, and keeping logs and personal paths out of the zip.
+
+## What doesn't work yet
+
+- The flashlight doesn't flicker harder when the creature is near, and its "hit" jolt after a cut-out isn't visible.
+- There's no settings menu (brightness, mouse sensitivity, volume).
+- A grey-box car near the office is still a placeholder.
+- It's Windows only, and the .exe is named after the Unreal project (`RP1_Horror.exe`).
+- In the editor, test games sometimes close by themselves a few seconds after Play starts (cause unknown).
+
+## What I'd do next
+
+- A settings menu, and the flashlight and red lights reacting when the thing is close.
+- The twig figures along the trail and the covered bridge.
+- What I did do next: **Chapter 2** (Research Project 2), the night Cas went into the lake, now joined to this
+  chapter as one game.
+- Possibly a VR version: the slow walk through fog with a flashlight suits a headset.
 
 ## The project in one sentence
 
