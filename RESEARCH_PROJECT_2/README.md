@@ -28,6 +28,12 @@ you read the page on the coat, then it goes back to the main title.
 
 You need a DirectX 12 graphics card, about 1.5 GB of free space, and 8 GB of memory or more.
 
+## Gameplay video
+
+Watch a playthrough of Chapter 2 on YouTube (3:19, December 14 build): **[MARROW Chapter 2 gameplay](https://youtu.be/Wllllu7mIFs)**
+
+[![MARROW Chapter 2 gameplay video](https://img.youtube.com/vi/Wllllu7mIFs/hqdefault.jpg)](https://youtu.be/Wllllu7mIFs)
+
 ## About
 
 Research Project 2. A prequel to MARROW (Research Project 1): you play Cas, on October 17, 2001,
@@ -179,4 +185,6 @@ The scripts find the repo from where they are, so no paths to change.
 - `make_ch2_card.py` needs Chapter 1's `export/` pictures, which are not in git: copy them over or run it on the PC.
 
 ## Recording
-(to come)
+Watch a playthrough of Chapter 2 on YouTube (3:19, December 14 build): **[MARROW Chapter 2 gameplay](https://youtu.be/Wllllu7mIFs)**
+
+[![MARROW Chapter 2 gameplay video](https://img.youtube.com/vi/Wllllu7mIFs/hqdefault.jpg)](https://youtu.be/Wllllu7mIFs)
